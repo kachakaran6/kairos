@@ -11,7 +11,10 @@ def capture_screenshot(device_id: str | None, out_path: Path) -> bytes:
     if device_id:
         cmd.extend(["-s", device_id])
     cmd.extend(["exec-out", "screencap", "-p"])
-    proc = subprocess.run(cmd, capture_output=True, timeout=15, check=False)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=35, check=False)
+    except (subprocess.TimeoutExpired, OSError):
+        return b""
     data = proc.stdout
     if data.startswith(b"\x89PNG"):
         out_path.write_bytes(data)
