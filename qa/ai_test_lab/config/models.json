@@ -1,0 +1,19 @@
+{
+  "provider": "openrouter",
+  "chat_completions_url": "https://openrouter.ai/api/v1/chat/completions",
+  "models_url": "https://openrouter.ai/api/v1/models",
+  "roles": {
+    "planning": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "vision": "nvidia/nemotron-3.5-super-vl:free",
+    "classification": "openrouter/free",
+    "fallback": "openrouter/free"
+  },
+  "limits": {
+    "max_requests_per_run": 40,
+    "max_tokens_per_request": 1200,
+    "daily_budget_requests": 200,
+    "timeout_seconds": 45,
+    "max_concurrency": 2,
+    "max_steps_per_scenario": 12
+  }
+}

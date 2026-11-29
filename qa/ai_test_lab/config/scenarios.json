@@ -1,0 +1,39 @@
+{
+  "scenarios": [
+    {
+      "id": "smoke_navigation",
+      "name": "Core Navigation & Now Tab",
+      "feature": "Now / Moments / Widgets",
+      "steps_budget": 10,
+      "objective": "Verify Now tab loads with live clock, Up Next card, Quick Actions, Instruments bento, and Today section; switch between Moments, Now, and Widgets tabs without errors."
+    },
+    {
+      "id": "alarm_lifecycle",
+      "name": "Alarm Create, Sound & Reliability",
+      "feature": "Alarm",
+      "steps_budget": 12,
+      "objective": "Open Alarm from Now tab, tap Add Alarm, inspect inline 3D wheel, select Weekdays preset, check Sleep Cycles, open Sound picker, save alarm, and open Alarm Reliability Check."
+    },
+    {
+      "id": "moments_crud",
+      "name": "Moments Create & Counting Modes",
+      "feature": "Moments",
+      "steps_budget": 12,
+      "objective": "Open Moments tab, create a future moment, verify it appears in Next list with accurate countdown, open detail view, and verify Then tab."
+    },
+    {
+      "id": "instruments_timer_stopwatch_focus",
+      "name": "Timer, Stopwatch & Focus",
+      "feature": "Instruments",
+      "steps_budget": 12,
+      "objective": "Test Timer start/pause/+1m/reset, Stopwatch start/lap/stop/reset, and Focus session start/pause."
+    },
+    {
+      "id": "world_clock_and_settings",
+      "name": "World Clock & Settings Persistence",
+      "feature": "World Clock / Settings",
+      "steps_budget": 10,
+      "objective": "Open World Clock, search/view cities, then open Settings and toggle Dark Mode and 24-Hour Time."
+    }
+  ]
+}

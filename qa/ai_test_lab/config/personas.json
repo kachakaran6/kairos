@@ -1,0 +1,104 @@
+{
+  "personas": [
+    {
+      "id": "minimal_user",
+      "name": "Minimal User",
+      "profile": "Uses only essential clock, one morning alarm, and a 5-minute timer.",
+      "device_config": { "device": "standard_phone", "theme": "light", "font_scale": 1.0, "locale": "en-US" },
+      "behavior": "Quickly sets an alarm and timer, expects zero clutter and fast 2-tap flows.",
+      "testing_goals": ["Create alarm", "Start 5m timer", "Navigate Now/Moments/Widgets"],
+      "expected_results": ["Alarm saves and shows next ring", "Timer counts down"],
+      "edge_cases": ["Empty alarm label", "Cancel mid-edit"]
+    },
+    {
+      "id": "power_user",
+      "name": "Power User",
+      "profile": "Explores every instrument, concurrent timers, sleep cycles, and Widget Studio.",
+      "device_config": { "device": "large_phone", "theme": "dark", "font_scale": 1.0, "locale": "en-US" },
+      "behavior": "Tests advanced settings, multiple alarms, stopwatch laps, and focus streaks.",
+      "testing_goals": ["Multi-timer", "Stopwatch splits", "Sleep cycle bedtimes", "Widget Studio"],
+      "expected_results": ["All instruments persist state", "No UI overlap"],
+      "edge_cases": ["Rapid tab switching", "Multiple concurrent timers"]
+    },
+    {
+      "id": "accessibility_user",
+      "name": "Accessibility User",
+      "profile": "Uses 130%+ font scaling, TalkBack semantics, and Reduce Motion.",
+      "device_config": { "device": "small_phone", "theme": "light", "font_scale": 1.3, "locale": "en-US", "reduce_motion": true },
+      "behavior": "Navigates slowly, checks touch targets >= 48dp, reads all labels.",
+      "testing_goals": ["No text overflow at 130%+", "All buttons >= 48dp", "Contrast AA"],
+      "expected_results": ["Zero clipped text", "Semantic labels present"],
+      "edge_cases": ["Small 360dp width with large font"]
+    },
+    {
+      "id": "international_user",
+      "name": "International User",
+      "profile": "Uses non-US locales (hi-IN, gu-IN, ar-SA) and 24-hour time.",
+      "device_config": { "device": "standard_phone", "theme": "light", "font_scale": 1.0, "locale": "hi-IN" },
+      "behavior": "Switches 12h/24h formats and checks date/week-start formatting.",
+      "testing_goals": ["24h toggle", "Monday week start", "Date formatting"],
+      "expected_results": ["Time and dates format cleanly without overflow"],
+      "edge_cases": ["Long localized strings"]
+    },
+    {
+      "id": "dark_mode_user",
+      "name": "Dark Mode User",
+      "profile": "Uses Kairos exclusively in dark mode at night.",
+      "device_config": { "device": "standard_phone", "theme": "dark", "font_scale": 1.0, "locale": "en-US" },
+      "behavior": "Inspects contrast, warm shadows, rim highlights, and glass surfaces.",
+      "testing_goals": ["Dark mode contrast", "No blinding white flashes", "Alarm ring screen"],
+      "expected_results": ["Consistent warm obsidian surfaces and legible text"],
+      "edge_cases": ["Toggle Light -> Dark -> System"]
+    },
+    {
+      "id": "traveler",
+      "name": "Traveler",
+      "profile": "Frequently checks World Clock across timezones and DST.",
+      "device_config": { "device": "standard_phone", "theme": "dark", "font_scale": 1.0, "locale": "en-GB", "timezone": "Asia/Tokyo" },
+      "behavior": "Adds/removes cities, drags Time-Travel slider, checks 3D globe.",
+      "testing_goals": ["World Clock search", "Add/remove city", "Time-Travel slider"],
+      "expected_results": ["Accurate UTC offsets", "Smooth globe interaction"],
+      "edge_cases": ["Half-hour offset (IST +05:30)"]
+    },
+    {
+      "id": "student",
+      "name": "Student",
+      "profile": "Uses exam countdowns in Moments and Pomodoro Focus sessions.",
+      "device_config": { "device": "tablet", "theme": "light", "font_scale": 1.0, "locale": "en-US" },
+      "behavior": "Creates future Moments, runs 25m Focus sessions, checks streak.",
+      "testing_goals": ["Create Moment", "Start/Pause Focus", "Check weekly streak"],
+      "expected_results": ["Countdown accurate", "Focus session persists"],
+      "edge_cases": ["Zero Moment transition"]
+    },
+    {
+      "id": "busy_professional",
+      "name": "Busy Professional",
+      "profile": "Relies on weekday alarms, snooze, and Up Next hero card.",
+      "device_config": { "device": "standard_phone", "theme": "light", "font_scale": 1.0, "locale": "en-US" },
+      "behavior": "Creates weekday alarms, tests snooze chip, checks reliability.",
+      "testing_goals": ["Weekday preset alarm", "Alarm Reliability Check", "Up Next card"],
+      "expected_results": ["Weekdays preset selects Mon-Fri", "Reliability page loads"],
+      "edge_cases": ["Snooze does not duplicate alarm row"]
+    },
+    {
+      "id": "edge_case_tester",
+      "name": "Edge-Case Tester",
+      "profile": "Tries invalid inputs, boundary dates, and rapid gestures.",
+      "device_config": { "device": "small_phone", "theme": "dark", "font_scale": 1.15, "locale": "en-US" },
+      "behavior": "Enters empty titles, max-length labels, end-before-start dates.",
+      "testing_goals": ["Moment validation", "Alarm empty label", "Swipe-delete + Undo"],
+      "expected_results": ["Graceful validation", "No crashes"],
+      "edge_cases": ["End date before start date", "40-char alarm label"]
+    },
+    {
+      "id": "first_time_user",
+      "name": "First-Time User",
+      "profile": "Opens Kairos for the first time with zero data.",
+      "device_config": { "device": "standard_phone", "theme": "light", "font_scale": 1.0, "locale": "en-US" },
+      "behavior": "Follows the 3-step guide, taps Quick Actions, explores tabs.",
+      "testing_goals": ["First-run guide", "Quick Actions", "Empty states"],
+      "expected_results": ["Clear onboarding", "No dead-end screens"],
+      "edge_cases": ["Dismiss guide and tap Set alarm"]
+    }
+  ]
+}

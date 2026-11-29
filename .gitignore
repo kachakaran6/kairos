@@ -2,6 +2,7 @@
 # -------------------------------------------------------------
 
 # Miscellaneous & OS
+*.mp4
 *.class
 *.log
 *.pyc
@@ -58,6 +59,7 @@ key.properties
 *.apk
 *.aab
 android/fastlane/api-key.json
+qa/ai_test_lab/runs/
 **/api-key.json
 
 # iOS Flutter build outputs

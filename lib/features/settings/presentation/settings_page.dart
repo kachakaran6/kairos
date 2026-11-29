@@ -9,9 +9,14 @@ import '../../../core/ecosystem/play_review_service.dart';
 import '../../../core/ecosystem/play_update_service.dart';
 import '../../../core/ecosystem/samyukt_share_service.dart';
 import '../../../core/theme/theme_extension.dart';
+import '../../../core/widgets/depth/depth_switch.dart';
+import '../../../core/widgets/kairos_3d_icon.dart';
 import '../../../core/widgets/kairos_scaffold.dart';
 import '../../../core/widgets/kairos_segmented_control.dart';
 import '../../../core/widgets/surface_card.dart';
+import '../../ai_test_lab/presentation/ai_test_lab_page.dart';
+import '../../alarm/presentation/alarm_reliability_page.dart';
+import 'icon_gallery_page.dart';
 import '../../ecosystem/presentation/our_apps_page.dart';
 import '../../widgets/presentation/widget_doctor_page.dart';
 import '../../widgets/presentation/widget_setup_help_page.dart';
@@ -389,6 +394,48 @@ class SettingsPage extends ConsumerWidget {
                     );
                   },
                 ),
+                Divider(color: colours.border, height: 1),
+                _ActionTile(
+                  icon: LucideIcons.shieldCheck,
+                  title: 'Alarm Reliability Check',
+                  subtitle:
+                      'Verify exact alarms, battery, and lockscreen permissions.',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AlarmReliabilityPage(),
+                      ),
+                    );
+                  },
+                ),
+                Divider(color: colours.border, height: 1),
+                _ActionTile(
+                  icon: LucideIcons.sparkles,
+                  title: 'Icon Gallery (Squint Test)',
+                  subtitle:
+                      'Inspect all icons at 20–96 dp in colour and grayscale.',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const IconGalleryPage(),
+                      ),
+                    );
+                  },
+                ),
+                Divider(color: colours.border, height: 1),
+                _ActionTile(
+                  icon: LucideIcons.flaskConical,
+                  title: 'Developer: AI Test Lab',
+                  subtitle:
+                      'OpenRouter autonomous QA runner, personas & model health.',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AiTestLabPage(),
+                      ),
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -486,20 +533,11 @@ class SettingsPage extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: colours.accent,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          LucideIcons.hourglass,
-                          color: Colors.white,
-                          size: 22,
-                        ),
-                      ),
+                    const Kairos3DIcon(
+                      name: KairosIconName.now,
+                      size: 24,
+                      showTile: true,
+                      tileSize: 44,
                     ),
                     const SizedBox(width: Space.md),
                     Expanded(
@@ -741,10 +779,9 @@ class _SettingSwitchTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: Space.sm),
-          Switch.adaptive(
+          DepthSwitch(
             value: value,
-            activeTrackColor: colours.accent,
-            activeThumbColor: colours.onAccent,
+            semanticsLabel: title,
             onChanged: onChanged,
           ),
         ],

@@ -1,0 +1,76 @@
+name: Kairos AI Test Lab
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: "Scenario ID from qa/ai_test_lab/config/scenarios.json"
+        required: true
+        default: "smoke_navigation"
+      persona:
+        description: "Persona ID from qa/ai_test_lab/config/personas.json"
+        required: true
+        default: "minimal_user"
+      device_profile:
+        description: "Emulator profile"
+        required: true
+        default: "pixel_7"
+      api_level:
+        description: "Android API level"
+        required: true
+        default: "34"
+      model_override:
+        description: "Optional OpenRouter model ID"
+        required: false
+        default: ""
+      max_steps:
+        description: "Max exploratory steps"
+        required: true
+        default: "6"
+
+jobs:
+  ai-test-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout Kairos
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build Kairos Debug APK
+        run: flutter build apk --debug
+
+      - name: Run AI Test Lab Unit Tests
+        run: python -m unittest discover -s qa/ai_test_lab/tests
+
+      - name: Run Exploratory AI Test on Android Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        with:
+          api-level: ${{ github.event.inputs.api_level }}
+          profile: ${{ github.event.inputs.device_profile }}
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            adb install -r build/app/outputs/flutter-apk/app-debug.apk
+            python -m qa.ai_test_lab.engine.runner \
+              --persona "${{ github.event.inputs.persona }}" \
+              --scenario "${{ github.event.inputs.scenario }}" \
+              --max-steps "${{ github.event.inputs.max_steps }}"
+
+      - name: Upload AI Test Lab Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kairos-ai-test-lab-report
+          path: qa/ai_test_lab/runs/

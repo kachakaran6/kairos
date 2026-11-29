@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kairos AI Test Lab Run",
+  "type": "object",
+  "required": ["run_id", "start_time", "duration_seconds", "devices", "personas", "model", "total_tests", "passed_tests", "failed_tests", "findings"],
+  "properties": {
+    "run_id": { "type": "string" },
+    "build_version": { "type": "string" },
+    "commit_sha": { "type": "string" },
+    "start_time": { "type": "string" },
+    "duration_seconds": { "type": "number" },
+    "devices": { "type": "array", "items": { "type": "string" } },
+    "personas": { "type": "array", "items": { "type": "string" } },
+    "model": { "type": "string" },
+    "total_tests": { "type": "integer" },
+    "passed_tests": { "type": "integer" },
+    "failed_tests": { "type": "integer" },
+    "blocked_tests": { "type": "integer" },
+    "findings": { "type": "array" }
+  }
+}
