@@ -1,6 +1,11 @@
 package com.samyukt.kairos
 
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import com.samyukt.kairos.alarms.AlarmBridge
+import com.samyukt.kairos.alarms.AlarmRingingService
 import com.samyukt.kairos.ecosystem.PlayEcosystemManager
 import com.samyukt.kairos.widgets.KairosWidgetTicker
 import com.samyukt.kairos.widgets.WidgetOemManager
@@ -11,6 +16,40 @@ class MainActivity : FlutterActivity() {
 
     private lateinit var playEcosystemManager: PlayEcosystemManager
     private lateinit var widgetOemManager: WidgetOemManager
+    private lateinit var alarmBridge: AlarmBridge
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        applyAlarmWindowFlags(intent)
+        AlarmBridge.handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        applyAlarmWindowFlags(intent)
+        AlarmBridge.handleIntent(intent)
+    }
+
+    private fun applyAlarmWindowFlags(intent: Intent?) {
+        val fromAlarm = intent?.getBooleanExtra(
+            AlarmRingingService.EXTRA_FROM_ALARM_NOTIFICATION,
+            false
+        ) == true
+        if (fromAlarm) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setShowWhenLocked(true)
+                setTurnScreenOn(true)
+            } else {
+                @Suppress("DEPRECATION")
+                window.addFlags(
+                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                        WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                )
+            }
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -19,6 +58,9 @@ class MainActivity : FlutterActivity() {
 
         widgetOemManager = WidgetOemManager(this)
         widgetOemManager.register(flutterEngine.dartExecutor.binaryMessenger)
+
+        alarmBridge = AlarmBridge(this)
+        alarmBridge.register(flutterEngine.dartExecutor.binaryMessenger)
 
         KairosWidgetTicker.start(applicationContext)
     }
@@ -32,6 +74,11 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (::alarmBridge.isInitialized &&
+            alarmBridge.onActivityResult(requestCode, resultCode, data)
+        ) {
+            return
+        }
         if (::playEcosystemManager.isInitialized &&
             playEcosystemManager.onActivityResult(requestCode, resultCode, data)
         ) {
@@ -46,6 +93,9 @@ class MainActivity : FlutterActivity() {
         }
         if (::widgetOemManager.isInitialized) {
             widgetOemManager.unregister()
+        }
+        if (::alarmBridge.isInitialized) {
+            alarmBridge.unregister()
         }
         super.onDestroy()
     }
