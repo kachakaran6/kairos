@@ -75,8 +75,11 @@ class AdbDriver:
         self._run(["shell", "settings", "put", "system", "font_scale", f"{clamped:.2f}"])
 
     def dump_ui_nodes(self, max_nodes: int = 40) -> list[dict[str, Any]]:
-        self._run(["shell", "uiautomator", "dump", "/sdcard/kairos_ui.xml"], timeout=10)
-        proc = self._run(["shell", "cat", "/sdcard/kairos_ui.xml"], timeout=10)
+        try:
+            self._run(["shell", "uiautomator", "dump", "/sdcard/kairos_ui.xml"], timeout=25)
+            proc = self._run(["shell", "cat", "/sdcard/kairos_ui.xml"], timeout=15)
+        except (subprocess.TimeoutExpired, OSError):
+            return []
         xml_text = proc.stdout.decode("utf-8", errors="ignore")
         if "<hierarchy" not in xml_text:
             return []
