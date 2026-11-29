@@ -63,6 +63,40 @@ void main() {
       final now = DateTime(2026, 11, 16, 7, 30);
       expect(_alarm().nextOccurrence(now), DateTime(2026, 11, 16, 7, 30));
     });
+
+    test('across a date/DST-style day boundary preserves wall-clock hour', () {
+      final beforeMidnight = DateTime(2026, 3, 28, 23, 50);
+      final next = _alarm(hour: 7, minute: 30).nextOccurrence(beforeMidnight);
+      expect(next, DateTime(2026, 3, 29, 7, 30));
+      expect(next?.hour, 7);
+      expect(next?.minute, 30);
+    });
+
+    test('snoozedUntilUtc overrides nextOccurrence without extra alarm', () {
+      final now = DateTime(2026, 11, 16, 7, 35);
+      final snoozed = _alarm().copyWith(
+        enabled: false,
+        snoozedUntilUtc: DateTime(2026, 11, 16, 7, 45).toUtc(),
+      );
+      expect(snoozed.nextOccurrence(now), DateTime(2026, 11, 16, 7, 45));
+    });
+  });
+
+  group('suggestedBedtimes', () {
+    test('calculates T - N*90m - 15m for 6, 5, and 4 cycles', () {
+      final alarmAt = DateTime(2026, 11, 29, 7, 0);
+      final suggestions = Alarm.suggestedBedtimes(alarmAt);
+      expect(suggestions.length, 3);
+      // 6 * 90 + 15 = 555m = 9h 15m before 07:00 => 21:45
+      expect(suggestions[0].cycles, 6);
+      expect(suggestions[0].bedtimeLabel, '21:45');
+      // 5 * 90 + 15 = 465m = 7h 45m before 07:00 => 23:15
+      expect(suggestions[1].cycles, 5);
+      expect(suggestions[1].bedtimeLabel, '23:15');
+      // 4 * 90 + 15 = 375m = 6h 15m before 07:00 => 00:45
+      expect(suggestions[2].cycles, 4);
+      expect(suggestions[2].bedtimeLabel, '00:45');
+    });
   });
 
   group('repeatLabel', () {
@@ -87,6 +121,8 @@ void main() {
           wakeWindowMinutes: 30,
           volumeRampMinutes: 5,
           dismissal: AlarmDismissal.shake,
+          soundId: 'content://settings/system/alarm_alert',
+          soundName: 'Morning Bell',
         );
 
     final decoded = Alarm.fromJson(alarm.toJson());
@@ -99,5 +135,7 @@ void main() {
     expect(decoded.volumeRampMinutes, 5);
     expect(decoded.dismissal, AlarmDismissal.shake);
     expect(decoded.skipNext, isTrue);
+    expect(decoded.soundId, 'content://settings/system/alarm_alert');
+    expect(decoded.soundName, 'Morning Bell');
   });
 }

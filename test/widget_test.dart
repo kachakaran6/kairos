@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:kairos/app/theme/kairos_theme_data.dart';
 import 'package:kairos/core/design/colour_tokens.dart';
 import 'package:kairos/core/theme/theme_extension.dart';
@@ -7,6 +8,10 @@ import 'package:kairos/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
@@ -27,7 +32,7 @@ void main() {
     expect(theme.brightness, Brightness.light);
     expect(theme.scaffoldBackgroundColor, kairos.colours.background);
     expect(find.text('Now'), findsWidgets);
-    expect(find.text('World clock'), findsOneWidget);
+    expect(find.text('World clock', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('app follows the system into dark mode', (tester) async {

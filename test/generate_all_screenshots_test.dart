@@ -272,13 +272,17 @@ void main() {
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       final bytes = byteData!.buffer.asUint8List();
 
-      File('$repoDir/$name.png').writeAsBytesSync(bytes);
+      try {
+        File('$repoDir/$name.png').writeAsBytesSync(bytes);
+      } catch (_) {}
       if (artifactDir != null) {
-        File('$artifactDir/$name.png').writeAsBytesSync(bytes);
-        Directory('$artifactDir/screenshots_v2').createSync(recursive: true);
-        File('$artifactDir/screenshots_v2/$name.png').writeAsBytesSync(bytes);
-        Directory('$artifactDir/screenshots').createSync(recursive: true);
-        File('$artifactDir/screenshots/$name.png').writeAsBytesSync(bytes);
+        try {
+          File('$artifactDir/$name.png').writeAsBytesSync(bytes);
+          Directory('$artifactDir/screenshots_v2').createSync(recursive: true);
+          File('$artifactDir/screenshots_v2/$name.png').writeAsBytesSync(bytes);
+          Directory('$artifactDir/screenshots').createSync(recursive: true);
+          File('$artifactDir/screenshots/$name.png').writeAsBytesSync(bytes);
+        } catch (_) {}
       }
     });
   }

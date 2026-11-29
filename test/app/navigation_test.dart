@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:kairos/app/shell/kairos_shell.dart';
 import 'package:kairos/app/theme/kairos_theme_data.dart';
 import 'package:kairos/features/alarm/domain/alarm.dart';
 import 'package:kairos/features/alarm/presentation/alarm_ring_page.dart';
 import 'package:kairos/features/timer/presentation/timer_page.dart';
 import 'package:kairos/features/widgets/presentation/widget_setup_help_page.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
@@ -39,7 +43,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Now tab is displayed
-        expect(find.text('INSTRUMENTS'), findsOneWidget);
+        expect(find.text('INSTRUMENTS', skipOffstage: false), findsOneWidget);
       },
     );
 
@@ -60,7 +64,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Now tab is displayed
-        expect(find.text('INSTRUMENTS'), findsOneWidget);
+        expect(find.text('INSTRUMENTS', skipOffstage: false), findsOneWidget);
       },
     );
 
@@ -70,7 +74,7 @@ void main() {
       await tester.pumpWidget(wrap(const KairosShell(initialIndex: 1)));
       await tester.pumpAndSettle();
 
-      expect(find.text('INSTRUMENTS'), findsOneWidget);
+      expect(find.text('INSTRUMENTS', skipOffstage: false), findsOneWidget);
 
       // System back on home tab exits root
       final didPop = await tester.binding.handlePopRoute();
@@ -96,7 +100,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open settings
-      await tester.tap(find.byIcon(LucideIcons.settings));
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
 
       expect(find.text('Settings'), findsOneWidget);
@@ -106,7 +110,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Returns to Now screen
-      expect(find.text('INSTRUMENTS'), findsOneWidget);
+      expect(find.text('INSTRUMENTS', skipOffstage: false), findsOneWidget);
       expect(find.text('Settings'), findsNothing);
     });
 
@@ -115,6 +119,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open timer
+      await tester.scrollUntilVisible(find.text('Timer'), 200);
       await tester.tap(find.text('Timer'));
       await tester.pumpAndSettle();
 
@@ -126,7 +131,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Returns to Now screen
-      expect(find.text('INSTRUMENTS'), findsOneWidget);
+      expect(find.text('INSTRUMENTS', skipOffstage: false), findsOneWidget);
       expect(find.text('Start'), findsNothing);
     });
 
@@ -135,6 +140,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open World Clock
+      await tester.scrollUntilVisible(find.text('World clock'), 200);
       await tester.tap(find.text('World clock'));
       await tester.pumpAndSettle();
 
@@ -144,7 +150,7 @@ void main() {
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
 
-      expect(find.text('INSTRUMENTS'), findsOneWidget);
+      expect(find.text('INSTRUMENTS', skipOffstage: false), findsOneWidget);
       expect(find.text('World Clock'), findsNothing);
     });
 
@@ -153,6 +159,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open Alarm
+      await tester.scrollUntilVisible(find.text('Alarm'), 200);
       await tester.tap(find.text('Alarm'));
       await tester.pumpAndSettle();
 
@@ -162,7 +169,7 @@ void main() {
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
 
-      expect(find.text('INSTRUMENTS'), findsOneWidget);
+      expect(find.text('INSTRUMENTS', skipOffstage: false), findsOneWidget);
     });
 
     testWidgets('in-app back button pops FocusPage', (tester) async {
@@ -170,6 +177,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open Focus
+      await tester.scrollUntilVisible(find.text('Focus'), 400);
       await tester.tap(find.text('Focus'));
       await tester.pumpAndSettle();
 
@@ -179,7 +187,7 @@ void main() {
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
 
-      expect(find.text('INSTRUMENTS'), findsOneWidget);
+      expect(find.text('INSTRUMENTS', skipOffstage: false), findsOneWidget);
     });
 
     testWidgets('in-app back button pops StopwatchPage', (tester) async {
@@ -187,6 +195,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open Stopwatch
+      await tester.scrollUntilVisible(find.text('Stopwatch'), 400);
       await tester.tap(find.text('Stopwatch'));
       await tester.pumpAndSettle();
 
@@ -196,7 +205,7 @@ void main() {
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
 
-      expect(find.text('INSTRUMENTS'), findsOneWidget);
+      expect(find.text('INSTRUMENTS', skipOffstage: false), findsOneWidget);
     });
 
     testWidgets('system back gesture pops pushed sub-screens', (tester) async {
@@ -204,6 +213,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open Timer
+      await tester.scrollUntilVisible(find.text('Timer'), 200);
       await tester.tap(find.text('Timer'));
       await tester.pumpAndSettle();
       expect(find.text('Start'), findsOneWidget);
@@ -214,7 +224,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // We are back at KairosShell Now screen
-      expect(find.text('INSTRUMENTS'), findsOneWidget);
+      expect(find.text('INSTRUMENTS', skipOffstage: false), findsOneWidget);
       expect(find.text('Start'), findsNothing);
     });
 

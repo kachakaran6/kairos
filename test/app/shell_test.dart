@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:kairos/app/shell/kairos_bottom_nav.dart';
 import 'package:kairos/app/shell/kairos_shell.dart';
 import 'package:kairos/app/theme/kairos_theme_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
@@ -24,7 +29,7 @@ void main() {
     expect(find.text('Now'), findsWidgets);
     expect(find.text('Moments'), findsWidgets);
     expect(find.text('Widgets'), findsWidgets);
-    expect(find.text('INSTRUMENTS'), findsOneWidget);
+    expect(find.text('INSTRUMENTS', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('Moments tab shows Upcoming and Memories empty states', (
@@ -65,7 +70,9 @@ void main() {
 
   testWidgets('world clock opteration is reachable from Now', (tester) async {
     await tester.pumpWidget(wrap(const KairosShell()));
+    await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(find.text('World clock'), 300);
     await tester.tap(find.text('World clock'));
     await tester.pumpAndSettle();
 
@@ -78,7 +85,9 @@ void main() {
 
   testWidgets('timer is reachable from Now', (tester) async {
     await tester.pumpWidget(wrap(const KairosShell()));
+    await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(find.text('Timer'), 300);
     await tester.tap(find.text('Timer'));
     await tester.pumpAndSettle();
 

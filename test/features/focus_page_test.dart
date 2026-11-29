@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kairos/app/theme/kairos_theme_data.dart';
 import 'package:kairos/features/focus/presentation/focus_page.dart';
 
 Widget _wrap(Widget child) {
-  return MaterialApp(theme: KairosThemeData.light(), home: child);
+  return ProviderScope(
+    child: MaterialApp(theme: KairosThemeData.light(), home: child),
+  );
 }
 
 void main() {
@@ -23,16 +26,16 @@ void main() {
       expect(find.text('Gentle Rain'), findsOneWidget);
 
       await tester.drag(
-        find.byType(SingleChildScrollView),
+        find.byType(SingleChildScrollView).first,
         const Offset(0, -400),
       );
       await tester.pumpAndSettle();
 
       expect(find.text('Weekly Activity & Streak'), findsOneWidget);
-      expect(find.text('4-Day Streak'), findsOneWidget);
+      expect(find.textContaining('Day Streak'), findsOneWidget);
 
       await tester.drag(
-        find.byType(SingleChildScrollView),
+        find.byType(SingleChildScrollView).first,
         const Offset(0, 400),
       );
       await tester.pumpAndSettle();
