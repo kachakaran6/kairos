@@ -15,6 +15,7 @@ import '../../../core/widgets/surface_card.dart';
 import '../../../core/widgets/widget_suite/widget_sync_service.dart';
 import '../domain/moment.dart';
 import '../domain/moment_phase.dart';
+import '../domain/moment_reading.dart';
 import 'moment_controller.dart';
 import 'moment_detail_page.dart';
 import 'moment_editor_page.dart';
@@ -416,6 +417,39 @@ class _MomentsPageState extends ConsumerState<MomentsPage> {
                       ),
                     ),
                   )
+                else if (!_upcoming)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.xl,
+                      0,
+                      Space.xl,
+                      120,
+                    ),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: Space.sm,
+                            mainAxisSpacing: Space.sm,
+                            mainAxisExtent: 184,
+                          ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) => _MemoryWallCard(
+                          moment: filteredItems[index],
+                          nowUtc: now,
+                          countingMode: _memoriesUnit,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => MomentDetailPage(
+                                momentId: filteredItems[index].id,
+                              ),
+                            ),
+                          ),
+                        ),
+                        childCount: filteredItems.length,
+                      ),
+                    ),
+                  )
                 else
                   SliverList.separated(
                     itemCount: filteredItems.length,
@@ -734,16 +768,7 @@ class _HeroMomentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final kairos = KairosTheme.of(context);
     final colours = kairos.colours;
-    final countdown = Countdown.format(nowUtc, moment.targetUtc);
-
-    final totalDuration = moment.targetUtc
-        .difference(moment.createdAtUtc)
-        .inSeconds
-        .abs();
-    final elapsed = nowUtc.difference(moment.createdAtUtc).inSeconds.abs();
-    final progress = totalDuration > 0
-        ? (elapsed / totalDuration).clamp(0.05, 0.95)
-        : 0.5;
+    final reading = readMoment(moment, nowUtc);
 
     return SurfaceCard(
       onTap: onTap,
@@ -758,7 +783,7 @@ class _HeroMomentCard extends StatelessWidget {
               height: 52,
               child: CustomPaint(
                 painter: _ProgressRingPainter(
-                  progress: progress,
+                  progress: reading.progress,
                   accent: colours.accent,
                   border: colours.border,
                 ),
@@ -817,7 +842,7 @@ class _HeroMomentCard extends StatelessWidget {
                 textBaseline: TextBaseline.alphabetic,
                 children: <Widget>[
                   Text(
-                    countdown.value,
+                    reading.value,
                     style: kairos.typeScale.displayL.copyWith(
                       color: colours.accent,
                       fontWeight: FontWeight.w200,
@@ -828,7 +853,7 @@ class _HeroMomentCard extends StatelessWidget {
                   ),
                   const SizedBox(width: Space.xs),
                   Text(
-                    countdown.unit,
+                    reading.unit,
                     style: kairos.typeScale.section.copyWith(
                       color: colours.textSecondary,
                     ),
@@ -1018,6 +1043,85 @@ class _ErrorState extends StatelessWidget {
             ElevatedButton(onPressed: onRetry, child: const Text('Try again')),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _MemoryWallCard extends StatelessWidget {
+  const _MemoryWallCard({
+    required this.moment,
+    required this.nowUtc,
+    required this.countingMode,
+    required this.onTap,
+  });
+
+  final Moment moment;
+  final DateTime nowUtc;
+  final CountingMode countingMode;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final kairos = KairosTheme.of(context);
+    final colours = kairos.colours;
+    final reading = readMoment(
+      moment.copyWith(countingMode: countingMode),
+      nowUtc,
+    );
+
+    return SurfaceCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(Space.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: <Widget>[
+          Text(
+            moment.category.name.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: kairos.typeScale.caption.copyWith(
+              color: colours.accent,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                reading.value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: kairos.typeScale.display.copyWith(
+                  fontSize: 28,
+                  color: colours.textPrimary,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+              Text(
+                reading.unit,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: kairos.typeScale.caption.copyWith(
+                  color: colours.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          Text(
+            moment.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: kairos.typeScale.section.copyWith(
+              fontSize: 15,
+              color: colours.textPrimary,
+            ),
+          ),
+        ],
       ),
     );
   }

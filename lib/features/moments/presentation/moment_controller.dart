@@ -42,6 +42,10 @@ class MomentListNotifier extends AsyncNotifier<List<Moment>> {
     MomentDirection direction = MomentDirection.down,
     MomentCategory category = MomentCategory.custom,
     CountingMode countingMode = CountingMode.days,
+    MomentRecurrence recurrence = MomentRecurrence.once,
+    Set<int> reminderMinutesBefore = const <int>{0, 1440},
+    int? countTotal,
+    int? countDone,
     String? notes,
   }) async {
     final now = ref.read(clockProvider).nowUtc();
@@ -55,6 +59,10 @@ class MomentListNotifier extends AsyncNotifier<List<Moment>> {
       direction: direction,
       category: category,
       countingMode: countingMode,
+      recurrence: recurrence,
+      reminderMinutesBefore: reminderMinutesBefore,
+      countTotal: countTotal,
+      countDone: countDone,
       notes: _emptyToNull(notes),
       createdAtUtc: now,
     );
@@ -103,10 +111,13 @@ class MomentListNotifier extends AsyncNotifier<List<Moment>> {
   }
 
   List<Moment> _sorted(List<Moment> moments) {
+    final nowUtc = ref.read(clockProvider).nowUtc();
     final copy = List<Moment>.of(moments);
     copy.sort((a, b) {
       if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
-      return a.targetUtc.compareTo(b.targetUtc);
+      return a
+          .effectiveTargetUtc(nowUtc)
+          .compareTo(b.effectiveTargetUtc(nowUtc));
     });
     return List<Moment>.unmodifiable(copy);
   }

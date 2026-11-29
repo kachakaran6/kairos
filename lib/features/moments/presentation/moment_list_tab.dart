@@ -13,6 +13,7 @@ import '../../../core/widgets/kairos_empty_state.dart';
 import '../../../core/widgets/surface_card.dart';
 import '../domain/moment.dart';
 import '../domain/moment_phase.dart';
+import '../domain/moment_reading.dart';
 import 'moment_controller.dart';
 import 'moment_detail_page.dart';
 import 'moment_editor_page.dart';
@@ -308,16 +309,7 @@ class _HeroMomentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final kairos = KairosTheme.of(context);
     final colours = kairos.colours;
-    final countdown = Countdown.format(nowUtc, moment.targetUtc);
-
-    final totalDuration = moment.targetUtc
-        .difference(moment.createdAtUtc)
-        .inSeconds
-        .abs();
-    final elapsed = nowUtc.difference(moment.createdAtUtc).inSeconds.abs();
-    final progress = totalDuration > 0
-        ? (elapsed / totalDuration).clamp(0.05, 0.95)
-        : 0.5;
+    final reading = readMoment(moment, nowUtc);
 
     return SurfaceCard(
       onTap: onTap,
@@ -333,7 +325,7 @@ class _HeroMomentCard extends StatelessWidget {
               height: 52,
               child: CustomPaint(
                 painter: _ProgressRingPainter(
-                  progress: progress,
+                  progress: reading.progress,
                   accent: colours.accent,
                   border: colours.border,
                 ),
@@ -394,7 +386,7 @@ class _HeroMomentCard extends StatelessWidget {
                 textBaseline: TextBaseline.alphabetic,
                 children: <Widget>[
                   Text(
-                    countdown.value,
+                    reading.value,
                     style: kairos.typeScale.displayL.copyWith(
                       color: colours.accent,
                       fontWeight: FontWeight.w200,
@@ -405,7 +397,7 @@ class _HeroMomentCard extends StatelessWidget {
                   ),
                   const SizedBox(width: Space.xs),
                   Text(
-                    countdown.unit,
+                    reading.unit,
                     style: kairos.typeScale.section.copyWith(
                       color: colours.textSecondary,
                     ),
@@ -488,19 +480,26 @@ class MomentCard extends StatelessWidget {
     final colours = kairos.colours;
     final phase = phaseAt(moment, nowUtc);
     final mode = overrideCountingMode ?? moment.countingMode;
-    final countdown = Countdown.format(nowUtc, moment.targetUtc, mode: mode);
+    final reading = readMoment(
+      moment,
+      nowUtc,
+      overrideMode: overrideCountingMode,
+      phase: phase,
+    );
 
     final (String value, String unit) = switch (phase) {
-      NextPhase() => (countdown.value, countdown.unit),
+      NextPhase() => (reading.value, reading.unit),
       NowPhase(:final dayNumber, :final totalDays) => (
         '$dayNumber',
         'of $totalDays days',
       ),
       ThenPhase() => (
-        countdown.value,
-        mode == CountingMode.continuous
-            ? countdown.unit
-            : '${countdown.unit} ago',
+        reading.value,
+        mode == CountingMode.continuous ||
+                mode == CountingMode.percent ||
+                mode == CountingMode.xOfY
+            ? reading.unit
+            : '${reading.unit} ago',
       ),
     };
 

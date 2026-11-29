@@ -15,6 +15,7 @@ import '../../../core/widgets/pill_button.dart';
 import '../../../core/widgets/surface_card.dart';
 import '../domain/moment.dart';
 import '../domain/moment_phase.dart';
+import '../domain/moment_reading.dart';
 import 'moment_controller.dart';
 import 'moment_editor_page.dart';
 import 'zero_moment_page.dart';
@@ -66,21 +67,19 @@ class _MomentDetailPageState extends ConsumerState<MomentDetailPage> {
     final currentMode = _overrideMode ?? moment.countingMode;
     final now = ref.read(clockProvider).nowUtc();
     final phase = phaseAt(moment, now);
-    final countdown = Countdown.format(
+    final target = phase.instant;
+    final reading = readMoment(
+      moment,
       now,
-      moment.targetUtc,
-      mode: currentMode,
+      overrideMode: currentMode,
+      phase: phase,
     );
-    final parts = Countdown.continuousParts(now, moment.targetUtc);
-
-    final totalDuration = moment.targetUtc
-        .difference(moment.createdAtUtc)
-        .inSeconds
-        .abs();
-    final elapsed = now.difference(moment.createdAtUtc).inSeconds.abs();
-    final progress = totalDuration > 0
-        ? (elapsed / totalDuration).clamp(0.05, 0.95)
-        : 0.5;
+    final parts = Countdown.continuousParts(now, target);
+    final unitSuffix = switch (currentMode) {
+      CountingMode.percent => ' complete',
+      CountingMode.xOfY => '',
+      _ => phase is ThenPhase ? ' since' : ' to go',
+    };
 
     return KairosScaffold(
       title: moment.category.name.toUpperCase(),
@@ -119,7 +118,7 @@ class _MomentDetailPageState extends ConsumerState<MomentDetailPage> {
               height: 250,
               child: CustomPaint(
                 painter: _DetailRingPainter(
-                  progress: progress,
+                  progress: reading.progress,
                   accent: colours.accent,
                   border: colours.border,
                 ),
@@ -189,7 +188,7 @@ class _MomentDetailPageState extends ConsumerState<MomentDetailPage> {
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  countdown.value,
+                                  reading.value,
                                   style: kairos.typeScale.display.copyWith(
                                     fontSize: 72,
                                     fontWeight: FontWeight.w200,
@@ -202,9 +201,7 @@ class _MomentDetailPageState extends ConsumerState<MomentDetailPage> {
                               ),
                             ),
                             Text(
-                              phase is ThenPhase
-                                  ? '${countdown.unit} since'
-                                  : '${countdown.unit} to go',
+                              '${reading.unit}$unitSuffix',
                               style: kairos.typeScale.section.copyWith(
                                 color: colours.textSecondary,
                               ),
@@ -345,13 +342,24 @@ class _MomentDetailPageState extends ConsumerState<MomentDetailPage> {
           ],
           const SizedBox(height: 8),
           Text(
-            _dateLabel(moment),
+            '${_dateLabel(moment, target)}'
+            '${moment.recurs ? ' · ${moment.recurrence.label}' : ''}',
             textAlign: TextAlign.center,
             style: kairos.typeScale.caption.copyWith(
               color: colours.textTertiary,
               letterSpacing: 0.5,
             ),
           ),
+          if (moment.reminderMinutesBefore.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              'Reminders · ${_reminderSummary(moment.reminderMinutesBefore)}',
+              textAlign: TextAlign.center,
+              style: kairos.typeScale.micro.copyWith(
+                color: colours.textTertiary,
+              ),
+            ),
+          ],
 
           const Spacer(),
 
@@ -425,14 +433,29 @@ class _MomentDetailPageState extends ConsumerState<MomentDetailPage> {
     );
   }
 
-  String _dateLabel(Moment moment) {
-    final date = moment.targetUtc.toLocal();
+  String _dateLabel(Moment moment, DateTime target) {
+    final date = target.toLocal();
     final day = date.day.toString().padLeft(2, '0');
     final month = date.month.toString().padLeft(2, '0');
     final time = moment.isAllDay
         ? ''
         : ' · ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
     return '$day/$month/${date.year}$time';
+  }
+
+  String _reminderSummary(Set<int> offsets) {
+    final sorted = offsets.toList()..sort((a, b) => b.compareTo(a));
+    return sorted
+        .map((minutes) {
+          if (minutes == 0) return 'at zero';
+          if (minutes % 1440 == 0) {
+            final days = minutes ~/ 1440;
+            return '$days ${days == 1 ? 'day' : 'days'} before';
+          }
+          final hours = minutes ~/ 60;
+          return '$hours ${hours == 1 ? 'hour' : 'hours'} before';
+        })
+        .join(', ');
   }
 }
 
