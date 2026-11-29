@@ -173,6 +173,7 @@ Newest at the bottom. One line per session, per `AGENTS.md` §4.
 2026-11-16 23:20 | agent-karan | P0-05/P2 | countdown engine + moments domain, repository, editor, Next/Then lists and Now ongoing cards; 29 tests pass
 2026-11-26 16:30 | agent-karan | P0-08/P1-03 | custom bottom nav + live clock + instrument grid + left-aligned empty states + world clock rows; 49 tests pass, analyze clean
 2026-11-27 04:07 | agent-karan | P1-05 | native Android AlarmManager + foreground ringing service + alarm sound selection + simplified WidgetStudioPage; 15 alarm tests pass, analyze clean, Kotlin compiles
+2026-11-29 09:27 | agent-karan | P1-05/P2 | resolved home clock local time render boundary, fixed widget launcher preview inflation, 140 tests pass, build 17 uploaded to Google Play alpha track
 ```
 
 ---
