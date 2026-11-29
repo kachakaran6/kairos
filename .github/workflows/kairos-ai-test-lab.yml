@@ -64,10 +64,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
             adb install -r build/app/outputs/flutter-apk/app-debug.apk
-            python -m qa.ai_test_lab.engine.runner \
-              --persona "${{ github.event.inputs.persona }}" \
-              --scenario "${{ github.event.inputs.scenario }}" \
-              --max-steps "${{ github.event.inputs.max_steps }}"
+            python -m qa.ai_test_lab.engine.runner --persona "${{ github.event.inputs.persona }}" --scenario "${{ github.event.inputs.scenario }}" --max-steps "${{ github.event.inputs.max_steps }}"
 
       - name: Upload AI Test Lab Artifacts
         if: always()
