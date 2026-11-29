@@ -8,16 +8,15 @@ import '../../../core/design/radius_tokens.dart';
 import '../../../core/design/spacing_tokens.dart';
 import '../../../core/theme/theme_extension.dart';
 import '../../../core/widgets/kairos_scaffold.dart';
+import '../../../core/widgets/kairos_segmented_control.dart';
 import '../../../core/widgets/pill_button.dart';
 import '../../../core/widgets/surface_card.dart';
 import '../../../core/widgets/widget_suite/widget_artwork_renderer.dart';
 import '../../../core/widgets/widget_suite/widget_config.dart';
 import '../../../core/widgets/widget_suite/widget_sync_service.dart';
-import '../../moments/presentation/moment_controller.dart';
-import '../data/look_presets_manager.dart';
 import '../domain/widget_look.dart';
 
-/// Interactive Widget Studio for tailoring Android and iOS home screen widgets.
+/// Simplified Widget Studio for tailoring home screen widgets without clutter.
 class WidgetStudioPage extends ConsumerStatefulWidget {
   const WidgetStudioPage({super.key});
 
@@ -34,58 +33,37 @@ enum _WidgetFamily {
   combo,
 }
 
-enum _StudioTab { looks, timeBuilder, momentBuilder, styleTypography }
-
 class _WidgetStudioPageState extends ConsumerState<WidgetStudioPage> {
   _WidgetFamily _selectedFamily = _WidgetFamily.clock;
-  _StudioTab _activeTab = _StudioTab.looks;
 
-  List<WidgetLook> _availableLooks = WidgetLook.all;
+  final List<WidgetLook> _availableLooks = WidgetLook.all;
   WidgetLook _activeLook = WidgetLook.all[0];
-  WidgetConfig? _previousConfig;
 
-  // Style properties
+  // Essential style & display properties
   String _backgroundType = 'warm_paper';
   double _backgroundOpacity = 1.0;
-  double _cornerRoundness = 28.0;
-  bool _borderEnabled = true;
-  double _borderWidthDp = 1.0;
+  final double _cornerRoundness = 28.0;
+  final bool _borderEnabled = true;
+  final double _borderWidthDp = 1.0;
   String _fontStyle = 'modern';
-  double _scaleFactor = 1.0;
+  final double _scaleFactor = 1.0;
   String _accentHex = '#E8895A';
-  String _alignment = 'center';
+  final String _alignment = 'center';
 
-  // Time Builder properties
   bool _use24Hour = true;
-  bool _leadingZero = true;
-  bool _showHours = true;
-  bool _showMinutes = true;
   bool _showSeconds = false;
-  bool _showAmPm = false;
   bool _showDate = true;
-  bool _showDayName = true;
-  bool _showMonth = true;
-  bool _showYear = false;
-  bool _showWeekNumber = false;
-  bool _showDayOfYear = false;
-  bool _showTimeZone = false;
-  bool _batterySafeMode = true;
-  bool _secondsScreenOnOnly = true;
-  String _timeLayout = 'inline';
-  String _timeSeparator = 'colon';
-  String _secondsStyle = 'hidden';
-  final TextEditingController _customFormatController = TextEditingController();
+  final bool _showDayName = true;
+  final String _timeLayout = 'inline';
+  final String _timeSeparator = 'colon';
+  final String _secondsStyle = 'hidden';
 
-  // Moment Builder properties
-  String _momentVisual = 'ring';
+  final String _momentVisual = 'ring';
   String _momentUnit = 'days';
-  String _momentDirection = 'auto';
-  bool _showMomentTitle = true;
-  bool _showMomentCategory = true;
-  bool _showMomentDate = true;
-  bool _showMomentProgress = true;
-  bool _showMomentNote = false;
-  String? _selectedMomentId;
+  final bool _showMomentTitle = true;
+  final bool _showMomentCategory = true;
+  final bool _showMomentDate = true;
+  final bool _showMomentProgress = true;
 
   bool _isSaving = false;
   Timer? _debounceTimer;
@@ -93,22 +71,13 @@ class _WidgetStudioPageState extends ConsumerState<WidgetStudioPage> {
   @override
   void initState() {
     super.initState();
-    _loadCustomLooks();
     _accentHex = _colorToHex(_activeLook.accentColor);
   }
 
   @override
   void dispose() {
     _debounceTimer?.cancel();
-    _customFormatController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadCustomLooks() async {
-    final looks = await LookPresetsManager.loadAllLooks();
-    if (mounted) {
-      setState(() => _availableLooks = looks);
-    }
   }
 
   String _colorToHex(Color c) {
@@ -140,34 +109,34 @@ class _WidgetStudioPageState extends ConsumerState<WidgetStudioPage> {
       lookId: _activeLook.id,
       use24Hour: _use24Hour,
       showSeconds: _showSeconds,
-      showAmPm: _showAmPm,
+      showAmPm: !_use24Hour,
       showDate: _showDate,
       showAlarm: true,
       timeLayout: _timeLayout,
       timeSeparator: _timeSeparator,
-      secondsStyle: _secondsStyle,
-      customFormat: _customFormatController.text.trim(),
+      secondsStyle: _showSeconds ? 'badge' : _secondsStyle,
+      customFormat: '',
       scaleFactor: _scaleFactor,
       momentVisual: _momentVisual,
       momentUnit: _momentUnit,
-      leadingZero: _leadingZero,
-      batterySafeMode: _batterySafeMode,
-      secondsScreenOnOnly: _secondsScreenOnOnly,
-      showHours: _showHours,
-      showMinutes: _showMinutes,
-      showDayName: _showDayName,
-      showMonth: _showMonth,
-      showYear: _showYear,
-      showWeekNumber: _showWeekNumber,
-      showDayOfYear: _showDayOfYear,
-      showTimeZone: _showTimeZone,
-      momentDirection: _momentDirection,
-      showMomentTitle: _showMomentTitle,
-      showMomentCategory: _showMomentCategory,
-      showMomentDate: _showMomentDate,
-      showMomentProgress: _showMomentProgress,
-      showMomentNote: _showMomentNote,
-      selectedMomentId: _selectedMomentId,
+      leadingZero: true,
+      batterySafeMode: true,
+      secondsScreenOnOnly: true,
+      showHours: true,
+      showMinutes: true,
+      showDayName: true,
+      showMonth: true,
+      showYear: false,
+      showWeekNumber: false,
+      showDayOfYear: false,
+      showTimeZone: false,
+      momentDirection: 'auto',
+      showMomentTitle: true,
+      showMomentCategory: true,
+      showMomentDate: true,
+      showMomentProgress: true,
+      showMomentNote: false,
+      selectedMomentId: null,
       alignment: _alignment,
       version: 2,
     );
@@ -175,74 +144,34 @@ class _WidgetStudioPageState extends ConsumerState<WidgetStudioPage> {
 
   void _scheduleSync() {
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 1000), () async {
+    _debounceTimer = Timer(const Duration(milliseconds: 600), () async {
       final config = _buildCurrentConfig();
       await ref.read(widgetSyncServiceProvider).syncConfig(config);
     });
   }
 
-  void _recordPreviousState() {
-    _previousConfig = _buildCurrentConfig();
-  }
-
-  void _undo() {
-    if (_previousConfig == null) return;
-    HapticFeedback.mediumImpact();
+  void _applyLook(WidgetLook look) {
+    HapticFeedback.selectionClick();
     setState(() {
-      final c = _previousConfig!;
-      _accentHex = c.accentHex;
-      _backgroundOpacity = c.backgroundOpacity;
-      _backgroundType = c.backgroundType;
-      _cornerRoundness = c.cornerRadius;
-      _borderEnabled = c.borderEnabled;
-      _borderWidthDp = c.borderWidthDp;
-      _fontStyle = c.fontStyle;
-      _scaleFactor = c.scaleFactor;
-      _use24Hour = c.use24Hour;
-      _showSeconds = c.showSeconds;
-      _showAmPm = c.showAmPm;
-      _showDate = c.showDate;
-      _timeLayout = c.timeLayout;
-      _timeSeparator = c.timeSeparator;
-      _secondsStyle = c.secondsStyle;
-      _customFormatController.text = c.customFormat;
-      _momentVisual = c.momentVisual;
-      _momentUnit = c.momentUnit;
-      _previousConfig = null;
+      _activeLook = look;
+      _accentHex = _colorToHex(look.accentColor);
+      _backgroundType = look.isDark ? 'dark_ink' : 'warm_paper';
     });
     _scheduleSync();
   }
 
   void _resetToDefaults() {
-    _recordPreviousState();
-    HapticFeedback.heavyImpact();
+    HapticFeedback.mediumImpact();
     setState(() {
       _activeLook = WidgetLook.all[0];
       _backgroundType = 'warm_paper';
       _backgroundOpacity = 1.0;
-      _cornerRoundness = 28.0;
-      _borderEnabled = true;
-      _borderWidthDp = 1.0;
       _fontStyle = 'modern';
-      _scaleFactor = 1.0;
-      _accentHex = '#E8895A';
+      _accentHex = _colorToHex(_activeLook.accentColor);
       _use24Hour = true;
-      _leadingZero = true;
-      _showHours = true;
-      _showMinutes = true;
       _showSeconds = false;
-      _showAmPm = false;
       _showDate = true;
-      _showDayName = true;
-      _showMonth = true;
-      _showYear = false;
-      _timeLayout = 'inline';
-      _timeSeparator = 'colon';
-      _secondsStyle = 'hidden';
-      _customFormatController.clear();
-      _momentVisual = 'ring';
       _momentUnit = 'days';
-      _alignment = 'center';
     });
     _scheduleSync();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -263,7 +192,7 @@ class _WidgetStudioPageState extends ConsumerState<WidgetStudioPage> {
           SnackBar(
             backgroundColor: _activeLook.surfaceColor,
             content: Text(
-              'All placed widgets synchronized with ${_activeLook.name} Look!',
+              'Widgets updated with ${_activeLook.name}!',
               style: TextStyle(color: _activeLook.primaryTextColor),
             ),
           ),
@@ -271,154 +200,6 @@ class _WidgetStudioPageState extends ConsumerState<WidgetStudioPage> {
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
-    }
-  }
-
-  Future<void> _showSaveLookDialog() async {
-    final nameController = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Save Custom Look'),
-        content: TextField(
-          controller: nameController,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'e.g. Amber Minimalist',
-            labelText: 'Look Name',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, nameController.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-
-    if (result != null && result.isNotEmpty) {
-      final config = _buildCurrentConfig();
-      final savedLook = await LookPresetsManager.saveCustomLook(
-        name: result,
-        config: config,
-      );
-      await _loadCustomLooks();
-      setState(() => _activeLook = savedLook);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Look "$result" saved successfully!')),
-        );
-      }
-    }
-  }
-
-  Future<void> _showExportDialog() async {
-    final config = _buildCurrentConfig();
-    final code = LookPresetsManager.exportConfig(config);
-
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Share Look Code'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Copy this short code to share your widget Look across devices:',
-              style: TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.black12,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: SelectableText(
-                code,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: code));
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Look code copied to clipboard!')),
-              );
-            },
-            child: const Text('Copy to Clipboard'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Done'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _showImportDialog() async {
-    final controller = TextEditingController();
-    final imported = await showDialog<WidgetConfig>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Import Look'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            hintText: 'Paste Look code or JSON here...',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final c = LookPresetsManager.importConfig(controller.text);
-              Navigator.pop(ctx, c);
-            },
-            child: const Text('Import'),
-          ),
-        ],
-      ),
-    );
-
-    if (imported != null) {
-      _recordPreviousState();
-      setState(() {
-        _accentHex = imported.accentHex;
-        _backgroundType = imported.backgroundType;
-        _backgroundOpacity = imported.backgroundOpacity;
-        _cornerRoundness = imported.cornerRadius;
-        _borderEnabled = imported.borderEnabled;
-        _borderWidthDp = imported.borderWidthDp;
-        _fontStyle = imported.fontStyle;
-        _use24Hour = imported.use24Hour;
-        _showSeconds = imported.showSeconds;
-        _timeLayout = imported.timeLayout;
-        _momentVisual = imported.momentVisual;
-        _momentUnit = imported.momentUnit;
-      });
-      _scheduleSync();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Look imported and applied!')),
-        );
-      }
     }
   }
 
@@ -435,17 +216,6 @@ class _WidgetStudioPageState extends ConsumerState<WidgetStudioPage> {
           tooltip: 'Reset to Defaults',
           icon: const Icon(LucideIcons.rotateCcw, size: 20),
           onPressed: _resetToDefaults,
-        ),
-        if (_previousConfig != null)
-          IconButton(
-            tooltip: 'Undo',
-            icon: const Icon(LucideIcons.undo, size: 20),
-            onPressed: _undo,
-          ),
-        IconButton(
-          tooltip: 'Share Look',
-          icon: const Icon(LucideIcons.share2, size: 20),
-          onPressed: _showExportDialog,
         ),
       ],
       body: ListView(
@@ -475,7 +245,7 @@ class _WidgetStudioPageState extends ConsumerState<WidgetStudioPage> {
 
           const SizedBox(height: Space.md),
 
-          // 2. Widget Family Selector
+          // 2. Widget Type Selector
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -524,136 +294,208 @@ class _WidgetStudioPageState extends ConsumerState<WidgetStudioPage> {
             ),
           ),
 
-          const SizedBox(height: Space.md),
+          const SizedBox(height: Space.lg),
 
-          // 3. Tab Navigation: Looks / Time / Moment / Style
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: colours.surfaceElevated,
-              borderRadius: BorderRadius.circular(RadiusTokens.md),
-              border: Border.all(color: colours.border),
-            ),
-            child: Row(
-              children: [
-                _buildTabButton('Looks', _StudioTab.looks, LucideIcons.palette),
-                _buildTabButton(
-                  'Time',
-                  _StudioTab.timeBuilder,
-                  LucideIcons.clock,
-                ),
-                _buildTabButton(
-                  'Moment',
-                  _StudioTab.momentBuilder,
-                  LucideIcons.calendar,
-                ),
-                _buildTabButton(
-                  'Style',
-                  _StudioTab.styleTypography,
-                  LucideIcons.sliders,
-                ),
-              ],
+          // 3. Look Presets (1-tap themes)
+          Text(
+            'LOOK',
+            style: kairos.typeScale.label.copyWith(color: colours.textTertiary),
+          ),
+          const SizedBox(height: Space.sm),
+          SizedBox(
+            height: 84,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _availableLooks.length,
+              separatorBuilder: (_, __) => const SizedBox(width: Space.sm),
+              itemBuilder: (context, index) {
+                final look = _availableLooks[index];
+                final selected = look.id == _activeLook.id;
+                return GestureDetector(
+                  onTap: () => _applyLook(look),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: 112,
+                    padding: const EdgeInsets.all(Space.sm),
+                    decoration: BoxDecoration(
+                      color: look.surfaceColor,
+                      borderRadius: BorderRadius.circular(RadiusTokens.card),
+                      border: Border.all(
+                        color: selected ? colours.accent : colours.border,
+                        width: selected ? 2.0 : 1.0,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              width: 14,
+                              height: 14,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: look.accentColor,
+                              ),
+                            ),
+                            if (selected)
+                              Icon(
+                                LucideIcons.check,
+                                size: 14,
+                                color: look.accentColor,
+                              ),
+                          ],
+                        ),
+                        Text(
+                          look.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: kairos.typeScale.caption.copyWith(
+                            color: look.primaryTextColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
           ),
 
           const SizedBox(height: Space.lg),
 
-          // 4. Tab Content
-          switch (_activeTab) {
-            _StudioTab.looks => _buildLooksTab(colours),
-            _StudioTab.timeBuilder => _buildTimeBuilderTab(colours),
-            _StudioTab.momentBuilder => _buildMomentBuilderTab(colours),
-            _StudioTab.styleTypography => _buildStyleTypographyTab(colours),
-          },
+          // 4. Essential Widget Settings
+          Text(
+            'SETTINGS',
+            style: kairos.typeScale.label.copyWith(color: colours.textTertiary),
+          ),
+          const SizedBox(height: Space.sm),
+          SurfaceCard(
+            padding: const EdgeInsets.all(Space.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _SimpleSwitchRow(
+                  icon: LucideIcons.clock,
+                  title: '24-Hour Time',
+                  value: _use24Hour,
+                  onChanged: (v) {
+                    setState(() => _use24Hour = v);
+                    _scheduleSync();
+                  },
+                ),
+                Divider(color: colours.border, height: 1),
+                _SimpleSwitchRow(
+                  icon: LucideIcons.calendar,
+                  title: 'Show Date',
+                  value: _showDate,
+                  onChanged: (v) {
+                    setState(() => _showDate = v);
+                    _scheduleSync();
+                  },
+                ),
+                Divider(color: colours.border, height: 1),
+                _SimpleSwitchRow(
+                  icon: LucideIcons.timer,
+                  title: 'Show Seconds',
+                  value: _showSeconds,
+                  onChanged: (v) {
+                    setState(() => _showSeconds = v);
+                    _scheduleSync();
+                  },
+                ),
+                Divider(color: colours.border, height: 1),
+                const SizedBox(height: Space.md),
+                Text(
+                  'Font Style',
+                  style: kairos.typeScale.caption.copyWith(
+                    color: colours.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: Space.xs),
+                KairosSegmentedControl<String>(
+                  items: const <String, String>{
+                    'modern': 'Modern',
+                    'serif': 'Serif',
+                    'mono': 'Mono',
+                  },
+                  selected: _fontStyle,
+                  onChanged: (v) {
+                    setState(() => _fontStyle = v);
+                    _scheduleSync();
+                  },
+                ),
+                const SizedBox(height: Space.md),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Background Opacity',
+                      style: kairos.typeScale.caption.copyWith(
+                        color: colours.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      '${(_backgroundOpacity * 100).round()}%',
+                      style: kairos.typeScale.caption.copyWith(
+                        color: colours.accent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                Slider(
+                  value: _backgroundOpacity,
+                  min: 0.2,
+                  max: 1.0,
+                  activeColor: colours.accent,
+                  onChanged: (v) => setState(() => _backgroundOpacity = v),
+                  onChangeEnd: (_) => _scheduleSync(),
+                ),
+                if (_selectedFamily == _WidgetFamily.nextMoment) ...[
+                  const SizedBox(height: Space.sm),
+                  Text(
+                    'Countdown Unit',
+                    style: kairos.typeScale.caption.copyWith(
+                      color: colours.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: Space.xs),
+                  KairosSegmentedControl<String>(
+                    items: const <String, String>{
+                      'days': 'Days',
+                      'sleeps': 'Sleeps',
+                      'hours': 'Hours',
+                    },
+                    selected: _momentUnit,
+                    onChanged: (v) {
+                      setState(() => _momentUnit = v);
+                      _scheduleSync();
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
 
           const SizedBox(height: Space.xl),
 
-          // 5. Actions Bar: Apply to All Placed Widgets
+          // 5. Apply Button
           PillButton(
             onPressed: _isSaving ? null : _applyAndSync,
-            label: _isSaving ? 'Synchronizing...' : 'Apply to Placed Widgets',
+            label: _isSaving ? 'Applying...' : 'Apply to Placed Widgets',
             icon: const Icon(LucideIcons.sparkles, size: 18),
             variant: PillButtonVariant.primary,
-          ),
-          const SizedBox(height: Space.md),
-
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _showSaveLookDialog,
-                  icon: const Icon(LucideIcons.bookmarkPlus, size: 16),
-                  label: const Text('Save Look'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(RadiusTokens.pill),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: Space.sm),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _showImportDialog,
-                  icon: const Icon(LucideIcons.download, size: 16),
-                  label: const Text('Import Code'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(RadiusTokens.pill),
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ),
 
           const SizedBox(height: Space.huge),
         ],
-      ),
-    );
-  }
-
-  Widget _buildTabButton(String label, _StudioTab tab, IconData icon) {
-    final isSelected = _activeTab == tab;
-    final theme = KairosTheme.of(context);
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          setState(() => _activeTab = tab);
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: isSelected ? theme.colours.accent : Colors.transparent,
-            borderRadius: BorderRadius.circular(RadiusTokens.sm),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 14,
-                color: isSelected
-                    ? theme.colours.onAccent
-                    : theme.colours.textSecondary,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  color: isSelected
-                      ? theme.colours.onAccent
-                      : theme.colours.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -735,913 +577,6 @@ class _WidgetStudioPageState extends ConsumerState<WidgetStudioPage> {
     );
   }
 
-  // --- TAB 1: LOOKS & BACKGROUND ---
-  Widget _buildLooksTab(dynamic colours) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '10 CURATED LUXURY LOOKS',
-          style: TextStyle(
-            fontSize: 11,
-            letterSpacing: 1.2,
-            fontWeight: FontWeight.w700,
-            color: colours.textTertiary,
-          ),
-        ),
-        const SizedBox(height: Space.xs),
-        SizedBox(
-          height: 104,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: _availableLooks.length,
-            separatorBuilder: (_, __) => const SizedBox(width: Space.sm),
-            itemBuilder: (context, index) {
-              final look = _availableLooks[index];
-              final isSelected = look.id == _activeLook.id;
-
-              return GestureDetector(
-                onTap: () {
-                  _recordPreviousState();
-                  HapticFeedback.selectionClick();
-                  setState(() {
-                    _activeLook = look;
-                    _accentHex = _colorToHex(look.accentColor);
-                    _backgroundType = switch (look.id) {
-                      'midnight_ink' ||
-                      'mono_graphite' ||
-                      'neon_dial' ||
-                      'minimal_dots' => 'dark_ink',
-                      'terracotta_paper' || 'poster' => 'terracotta',
-                      'sunset_glass' => 'glass',
-                      _ => 'warm_paper',
-                    };
-                  });
-                  _scheduleSync();
-                },
-                child: Container(
-                  width: 148,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: look.surfaceColor,
-                    borderRadius: BorderRadius.circular(RadiusTokens.md),
-                    border: Border.all(
-                      color: isSelected ? colours.accent : look.borderColor,
-                      width: isSelected ? 2.0 : 1.0,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 5,
-                            backgroundColor: look.accentColor,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              look.name,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: look.primaryTextColor,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Spacer(),
-                      Text(
-                        look.isDark ? 'Obsidian' : 'Paper',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: look.secondaryTextColor,
-                        ),
-                      ),
-                      Text(
-                        look.description,
-                        style: TextStyle(
-                          fontSize: 9,
-                          color: look.secondaryTextColor.withValues(alpha: 0.8),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-
-        const SizedBox(height: Space.lg),
-
-        Text(
-          'BACKGROUND CANVAS',
-          style: TextStyle(
-            fontSize: 11,
-            letterSpacing: 1.2,
-            fontWeight: FontWeight.w700,
-            color: colours.textTertiary,
-          ),
-        ),
-        const SizedBox(height: Space.xs),
-        Wrap(
-          spacing: Space.xs,
-          runSpacing: Space.xs,
-          children: [
-            for (final bg in [
-              ('Warm Paper', 'warm_paper'),
-              ('Dark Ink', 'dark_ink'),
-              ('Terracotta', 'terracotta'),
-              ('Glass', 'glass'),
-              ('Transparent', 'transparent'),
-            ])
-              ChoiceChip(
-                label: Text(bg.$1),
-                selected: _backgroundType == bg.$2,
-                onSelected: (selected) {
-                  if (selected) {
-                    _recordPreviousState();
-                    HapticFeedback.selectionClick();
-                    setState(() => _backgroundType = bg.$2);
-                    _scheduleSync();
-                  }
-                },
-              ),
-          ],
-        ),
-
-        const SizedBox(height: Space.lg),
-
-        SurfaceCard(
-          padding: const EdgeInsets.all(Space.md),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Background Opacity'),
-                  Text(
-                    '${(_backgroundOpacity * 100).toInt()}%',
-                    style: TextStyle(
-                      color: colours.accent,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-              Slider(
-                value: _backgroundOpacity,
-                min: 0.05,
-                max: 1.0,
-                activeColor: colours.accent,
-                onChanged: (val) {
-                  setState(() => _backgroundOpacity = val);
-                  _scheduleSync();
-                },
-              ),
-              const Divider(),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Corner Radius'),
-                  Text(
-                    '${_cornerRoundness.toInt()} dp',
-                    style: TextStyle(
-                      color: colours.accent,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-              Slider(
-                value: _cornerRoundness,
-                min: 0.0,
-                max: 40.0,
-                activeColor: colours.accent,
-                onChanged: (val) {
-                  setState(() => _cornerRoundness = val);
-                  _scheduleSync();
-                },
-              ),
-              const Divider(),
-              SwitchListTile(
-                title: const Text('Hairline Highlight Border'),
-                subtitle: const Text('Enhances contrast on busy wallpapers'),
-                value: _borderEnabled,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _borderEnabled = val);
-                  _scheduleSync();
-                },
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  // --- TAB 2: TIME BUILDER ---
-  Widget _buildTimeBuilderTab(dynamic colours) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Battery warning banner for live seconds
-        if (_showSeconds)
-          Container(
-            margin: const EdgeInsets.only(bottom: Space.md),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: colours.accent.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(RadiusTokens.md),
-              border: Border.all(color: colours.accent.withValues(alpha: 0.4)),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  LucideIcons.batteryCharging,
-                  size: 20,
-                  color: colours.accent,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Live seconds update every second. Kairos restricts updates to screen-on to protect battery life.',
-                    style: TextStyle(fontSize: 12, color: colours.textPrimary),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-        Text(
-          'TIME LAYOUT',
-          style: TextStyle(
-            fontSize: 11,
-            letterSpacing: 1.2,
-            fontWeight: FontWeight.w700,
-            color: colours.textTertiary,
-          ),
-        ),
-        const SizedBox(height: Space.xs),
-        Wrap(
-          spacing: Space.xs,
-          children: [
-            for (final layout in [
-              ('Inline', 'inline'),
-              ('Stacked', 'stacked'),
-              ('Split', 'split'),
-              ('Words', 'words'),
-            ])
-              ChoiceChip(
-                label: Text(layout.$1),
-                selected: _timeLayout == layout.$2,
-                onSelected: (selected) {
-                  if (selected) {
-                    setState(() => _timeLayout = layout.$2);
-                    _scheduleSync();
-                  }
-                },
-              ),
-          ],
-        ),
-
-        const SizedBox(height: Space.md),
-
-        Text(
-          'SEPARATOR STYLE',
-          style: TextStyle(
-            fontSize: 11,
-            letterSpacing: 1.2,
-            fontWeight: FontWeight.w700,
-            color: colours.textTertiary,
-          ),
-        ),
-        const SizedBox(height: Space.xs),
-        Wrap(
-          spacing: Space.xs,
-          children: [
-            for (final sep in [
-              ('Colon (:)', 'colon'),
-              ('Dot (.)', 'dot'),
-              ('Dash (-)', 'dash'),
-              ('Space', 'space'),
-              ('None', 'none'),
-            ])
-              ChoiceChip(
-                label: Text(sep.$1),
-                selected: _timeSeparator == sep.$2,
-                onSelected: (selected) {
-                  if (selected) {
-                    setState(() => _timeSeparator = sep.$2);
-                    _scheduleSync();
-                  }
-                },
-              ),
-          ],
-        ),
-
-        const SizedBox(height: Space.md),
-
-        Text(
-          'SECONDS STYLE',
-          style: TextStyle(
-            fontSize: 11,
-            letterSpacing: 1.2,
-            fontWeight: FontWeight.w700,
-            color: colours.textTertiary,
-          ),
-        ),
-        const SizedBox(height: Space.xs),
-        Wrap(
-          spacing: Space.xs,
-          children: [
-            for (final sec in [
-              ('Hidden', 'hidden'),
-              ('Inline', 'inline'),
-              ('Superscript', 'superscript'),
-              ('Ring Around Time', 'ring'),
-            ])
-              ChoiceChip(
-                label: Text(sec.$1),
-                selected: _secondsStyle == sec.$2,
-                onSelected: (selected) {
-                  if (selected) {
-                    setState(() {
-                      _secondsStyle = sec.$2;
-                      _showSeconds = sec.$2 != 'hidden';
-                    });
-                    _scheduleSync();
-                  }
-                },
-              ),
-          ],
-        ),
-
-        const SizedBox(height: Space.lg),
-
-        SurfaceCard(
-          padding: const EdgeInsets.all(Space.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'ELEMENT TOGGLES',
-                style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 1.2,
-                  fontWeight: FontWeight.w700,
-                  color: colours.textTertiary,
-                ),
-              ),
-              SwitchListTile(
-                title: const Text('Show Hours'),
-                value: _showHours,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _showHours = val);
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Show Minutes'),
-                value: _showMinutes,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _showMinutes = val);
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Show Seconds'),
-                value: _showSeconds,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() {
-                    _showSeconds = val;
-                    if (val && _secondsStyle == 'hidden') {
-                      _secondsStyle = 'inline';
-                    } else if (!val) {
-                      _secondsStyle = 'hidden';
-                    }
-                  });
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('24-Hour Format'),
-                subtitle: const Text('Toggle between 12h (AM/PM) and 24h'),
-                value: _use24Hour,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _use24Hour = val);
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Leading Zero (e.g. 09:30)'),
-                value: _leadingZero,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _leadingZero = val);
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Show AM / PM Indicator'),
-                value: _showAmPm,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _showAmPm = val);
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Show Day of Week (e.g. TUE)'),
-                value: _showDayName,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _showDayName = val);
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Show Date & Month'),
-                value: _showDate,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _showDate = val);
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Show Year'),
-                value: _showYear,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _showYear = val);
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Show Week Number'),
-                value: _showWeekNumber,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _showWeekNumber = val);
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Show Day of Year'),
-                value: _showDayOfYear,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _showDayOfYear = val);
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Show Time Zone'),
-                value: _showTimeZone,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _showTimeZone = val);
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Battery Safe Mode'),
-                subtitle: const Text('Throttles seconds when screen turns off'),
-                value: _batterySafeMode,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _batterySafeMode = val);
-                  _scheduleSync();
-                },
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: Space.md),
-
-        // Custom Format Field with Tokens
-        SurfaceCard(
-          padding: const EdgeInsets.all(Space.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'CUSTOM FORMAT TOKENS (OPTIONAL)',
-                style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 1.2,
-                  fontWeight: FontWeight.w700,
-                  color: colours.textTertiary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _customFormatController,
-                decoration: InputDecoration(
-                  hintText: 'e.g. HH:mm EEE, d MMM',
-                  suffixIcon: _customFormatController.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(LucideIcons.x, size: 16),
-                          onPressed: () {
-                            _customFormatController.clear();
-                            setState(() {});
-                            _scheduleSync();
-                          },
-                        )
-                      : null,
-                ),
-                onChanged: (val) {
-                  setState(() {});
-                  _scheduleSync();
-                },
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final t in [
-                    'HH:mm',
-                    'hh:mm a',
-                    'EEE, d MMM',
-                    'yyyy',
-                    'w',
-                    'D',
-                  ])
-                    ActionChip(
-                      label: Text(t, style: const TextStyle(fontSize: 11)),
-                      onPressed: () {
-                        _customFormatController.text = t;
-                        setState(() {});
-                        _scheduleSync();
-                      },
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  // --- TAB 3: MOMENT BUILDER ---
-  Widget _buildMomentBuilderTab(dynamic colours) {
-    final momentsAsync = ref.watch(momentListProvider);
-    final moments = momentsAsync.value ?? [];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'MOMENT SOURCE',
-          style: TextStyle(
-            fontSize: 11,
-            letterSpacing: 1.2,
-            fontWeight: FontWeight.w700,
-            color: colours.textTertiary,
-          ),
-        ),
-        const SizedBox(height: Space.xs),
-        DropdownButtonFormField<String?>(
-          initialValue: _selectedMomentId,
-          decoration: const InputDecoration(
-            border: OutlineInputBorder(),
-            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          ),
-          items: [
-            const DropdownMenuItem<String?>(
-              value: null,
-              child: Text('Automatically Next Upcoming'),
-            ),
-            for (final m in moments)
-              DropdownMenuItem<String?>(
-                value: m.id,
-                child: Text(
-                  '${m.title} (${m.targetUtc.day}/${m.targetUtc.month})',
-                ),
-              ),
-          ],
-          onChanged: (val) {
-            setState(() => _selectedMomentId = val);
-            _scheduleSync();
-          },
-        ),
-
-        const SizedBox(height: Space.md),
-
-        Text(
-          'VISUAL PRESENTATION',
-          style: TextStyle(
-            fontSize: 11,
-            letterSpacing: 1.2,
-            fontWeight: FontWeight.w700,
-            color: colours.textTertiary,
-          ),
-        ),
-        const SizedBox(height: Space.xs),
-        Wrap(
-          spacing: Space.xs,
-          children: [
-            for (final v in [
-              ('Hero Ring', 'ring'),
-              ('Big Numeral', 'hero_number'),
-              ('Progress Bar', 'bar'),
-              ('Minimal Chip', 'minimal_chip'),
-              ('Poster Block', 'poster'),
-            ])
-              ChoiceChip(
-                label: Text(v.$1),
-                selected: _momentVisual == v.$2,
-                onSelected: (selected) {
-                  if (selected) {
-                    setState(() => _momentVisual = v.$2);
-                    _scheduleSync();
-                  }
-                },
-              ),
-          ],
-        ),
-
-        const SizedBox(height: Space.md),
-
-        Text(
-          'UNIT STYLE',
-          style: TextStyle(
-            fontSize: 11,
-            letterSpacing: 1.2,
-            fontWeight: FontWeight.w700,
-            color: colours.textTertiary,
-          ),
-        ),
-        const SizedBox(height: Space.xs),
-        Wrap(
-          spacing: Space.xs,
-          children: [
-            for (final u in [
-              ('Continuous (D H M S)', 'continuous'),
-              ('Days', 'days'),
-              ('Hours', 'hours'),
-              ('Minutes', 'minutes'),
-              ('Seconds', 'seconds'),
-              ('Weeks', 'weeks'),
-              ('Months & Days', 'months_days'),
-              ('Years/Months/Days', 'ymd'),
-              ('Percentage', 'percent'),
-              ('Live Countdown', 'live_countdown'),
-            ])
-              ChoiceChip(
-                label: Text(u.$1),
-                selected: _momentUnit == u.$2,
-                onSelected: (selected) {
-                  if (selected) {
-                    setState(() => _momentUnit = u.$2);
-                    _scheduleSync();
-                  }
-                },
-              ),
-          ],
-        ),
-
-        const SizedBox(height: Space.md),
-
-        SurfaceCard(
-          padding: const EdgeInsets.all(Space.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'MOMENT DETAILS TO SHOW',
-                style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 1.2,
-                  fontWeight: FontWeight.w700,
-                  color: colours.textTertiary,
-                ),
-              ),
-              SwitchListTile(
-                title: const Text('Show Title'),
-                value: _showMomentTitle,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _showMomentTitle = val);
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Show Category Badge'),
-                value: _showMomentCategory,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _showMomentCategory = val);
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Show Target Date'),
-                value: _showMomentDate,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _showMomentDate = val);
-                  _scheduleSync();
-                },
-              ),
-              SwitchListTile(
-                title: const Text('Show Progress Ring / Indicator'),
-                value: _showMomentProgress,
-                contentPadding: EdgeInsets.zero,
-                onChanged: (val) {
-                  setState(() => _showMomentProgress = val);
-                  _scheduleSync();
-                },
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  // --- TAB 4: STYLE & TYPOGRAPHY ---
-  Widget _buildStyleTypographyTab(dynamic colours) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'TYPOGRAPHY FAMILY',
-          style: TextStyle(
-            fontSize: 11,
-            letterSpacing: 1.2,
-            fontWeight: FontWeight.w700,
-            color: colours.textTertiary,
-          ),
-        ),
-        const SizedBox(height: Space.xs),
-        Wrap(
-          spacing: Space.xs,
-          children: [
-            for (final f in [
-              ('Modern Sans', 'modern'),
-              ('Editorial Serif', 'serif'),
-              ('Monospace', 'mono'),
-              ('Rounded', 'rounded'),
-              ('Display', 'display'),
-            ])
-              ChoiceChip(
-                label: Text(f.$1),
-                selected: _fontStyle == f.$2,
-                onSelected: (selected) {
-                  if (selected) {
-                    setState(() => _fontStyle = f.$2);
-                    _scheduleSync();
-                  }
-                },
-              ),
-          ],
-        ),
-
-        const SizedBox(height: Space.lg),
-
-        Text(
-          'ACCENT COLOR PALETTE',
-          style: TextStyle(
-            fontSize: 11,
-            letterSpacing: 1.2,
-            fontWeight: FontWeight.w700,
-            color: colours.textTertiary,
-          ),
-        ),
-        const SizedBox(height: Space.xs),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final hex in [
-              '#E8895A', // Terracotta
-              '#4FACFE', // Cyan Ink
-              '#E25B7B', // Sakura Pink
-              '#60A5FA', // Sky Blue
-              '#34D399', // Emerald
-              '#F59E0B', // Amber Gold
-              '#A78BFA', // Violet
-              '#F4EFE8', // Linen White
-            ])
-              GestureDetector(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  setState(() => _accentHex = hex);
-                  _scheduleSync();
-                },
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: _parseHex(hex, colours.accent),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: _accentHex.toUpperCase() == hex.toUpperCase()
-                          ? colours.textPrimary
-                          : Colors.transparent,
-                      width: 2.5,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-
-        const SizedBox(height: Space.lg),
-
-        SurfaceCard(
-          padding: const EdgeInsets.all(Space.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Numeral & Scale Factor'),
-                  Text(
-                    '${(_scaleFactor * 100).toInt()}%',
-                    style: TextStyle(
-                      color: colours.accent,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-              Slider(
-                value: _scaleFactor,
-                min: 0.6,
-                max: 1.6,
-                activeColor: colours.accent,
-                onChanged: (val) {
-                  setState(() => _scaleFactor = val);
-                  _scheduleSync();
-                },
-              ),
-              const Divider(),
-              Text(
-                'TEXT ALIGNMENT',
-                style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 1.2,
-                  fontWeight: FontWeight.w700,
-                  color: colours.textTertiary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  for (final a in [
-                    ('Left', 'left', LucideIcons.alignLeft),
-                    ('Center', 'center', LucideIcons.alignCenter),
-                    ('Right', 'right', LucideIcons.alignRight),
-                  ])
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            setState(() => _alignment = a.$2);
-                            _scheduleSync();
-                          },
-                          icon: Icon(a.$3, size: 14),
-                          label: Text(
-                            a.$1,
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: _alignment == a.$2
-                                ? colours.accent.withValues(alpha: 0.2)
-                                : Colors.transparent,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   // --- LIVE WIDGET PREVIEW CANVAS RENDERING ---
   Widget _buildLiveWidgetPreview() {
     final accent = _parseHex(_accentHex, _activeLook.accentColor);
@@ -1661,12 +596,42 @@ class _WidgetStudioPageState extends ConsumerState<WidgetStudioPage> {
       _ => 'sans-serif',
     };
 
+    final nowLocal = DateTime.now();
+    final hh =
+        (_use24Hour
+                ? nowLocal.hour
+                : (nowLocal.hour == 0
+                      ? 12
+                      : (nowLocal.hour > 12
+                            ? nowLocal.hour - 12
+                            : nowLocal.hour)))
+            .toString()
+            .padLeft(2, '0');
+    final mm = nowLocal.minute.toString().padLeft(2, '0');
+    const dayShort = <String>['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    const monShort = <String>[
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC',
+    ];
+    final liveDateStr =
+        '${dayShort[nowLocal.weekday - 1]}, ${nowLocal.day} ${monShort[nowLocal.month - 1]}';
+
     switch (_selectedFamily) {
       case _WidgetFamily.clock:
-        String timeStr = '10:30';
-        if (_timeSeparator == 'dot') timeStr = '10.30';
-        if (_timeSeparator == 'dash') timeStr = '10-30';
-        if (_timeSeparator == 'space') timeStr = '10 30';
+        String timeStr = '$hh:$mm';
+        if (_timeSeparator == 'dot') timeStr = '$hh.$mm';
+        if (_timeSeparator == 'dash') timeStr = '$hh-$mm';
+        if (_timeSeparator == 'space') timeStr = '$hh $mm';
 
         if (_timeLayout == 'stacked') {
           return Column(
@@ -1696,7 +661,7 @@ class _WidgetStudioPageState extends ConsumerState<WidgetStudioPage> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    'TUE, 17 NOV',
+                    liveDateStr,
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
@@ -2154,5 +1119,49 @@ class _WidgetStudioPageState extends ConsumerState<WidgetStudioPage> {
           ],
         );
     }
+  }
+}
+
+class _SimpleSwitchRow extends StatelessWidget {
+  const _SimpleSwitchRow({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final kairos = KairosTheme.of(context);
+    final colours = kairos.colours;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.xs),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: colours.accent),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Text(
+              title,
+              style: kairos.typeScale.body.copyWith(
+                color: colours.textPrimary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Switch.adaptive(
+            value: value,
+            activeTrackColor: colours.accent,
+            activeThumbColor: colours.onAccent,
+            onChanged: onChanged,
+          ),
+        ],
+      ),
+    );
   }
 }

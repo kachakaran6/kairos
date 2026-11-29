@@ -52,25 +52,26 @@ class KairosWidgetDataSnapshot {
   };
 
   static String encodeMoment(Moment m, DateTime nowUtc) {
-    final diff = m.targetUtc.difference(nowUtc);
+    final target = m.effectiveTargetUtc(nowUtc);
+    final diff = target.difference(nowUtc);
     final days = diff.inDays.abs();
     final hours = diff.inHours.abs() % 24;
     final isToday =
-        m.targetUtc.year == nowUtc.year &&
-        m.targetUtc.month == nowUtc.month &&
-        m.targetUtc.day == nowUtc.day;
+        target.year == nowUtc.year &&
+        target.month == nowUtc.month &&
+        target.day == nowUtc.day;
 
     return jsonEncode(<String, dynamic>{
       'id': m.id,
       'title': m.title,
       'subtitle': m.subtitle ?? '',
-      'targetUtc': m.targetUtc.toIso8601String(),
+      'targetUtc': target.toIso8601String(),
       'category': m.category.name,
       'direction': m.direction.name,
       'days': days,
       'hours': hours,
       'isToday': isToday,
-      'isPast': m.targetUtc.isBefore(nowUtc),
+      'isPast': target.isBefore(nowUtc),
       'pinned': m.pinned,
     });
   }

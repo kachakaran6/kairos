@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../../../features/alarm/presentation/alarm_controller.dart';
+import '../../../features/moments/domain/moment_phase.dart';
 import '../../../features/moments/presentation/moment_controller.dart';
 import '../../../features/settings/presentation/settings_controller.dart';
 import 'widget_artwork_renderer.dart';
@@ -68,24 +69,42 @@ class WidgetSyncService {
     final alarms = _ref.read(alarmListProvider).value ?? const [];
     final settings = _ref.read(settingsProvider);
 
-    // 1. Filter Next (upcoming) and Then (past) moments
+    // 1. Filter Next (upcoming) and Then (past) moments. Recurring moments
+    // resolve to the occurrence the user is actually counting to.
     final nextMoments =
         moments
-            .where((m) => m.targetUtc.isAfter(nowUtc))
+            .where((m) => phaseAt(m, nowUtc) is! ThenPhase)
             .toList(growable: false)
-          ..sort((a, b) => a.targetUtc.compareTo(b.targetUtc));
+          ..sort(
+            (a, b) => phaseAt(
+              a,
+              nowUtc,
+            ).instant.compareTo(phaseAt(b, nowUtc).instant),
+          );
 
     final pastMoments =
         moments
-            .where((m) => m.targetUtc.isBefore(nowUtc))
+            .where((m) => phaseAt(m, nowUtc) is ThenPhase)
             .toList(growable: false)
-          ..sort((a, b) => b.targetUtc.compareTo(a.targetUtc));
+          ..sort(
+            (a, b) => phaseAt(
+              b,
+              nowUtc,
+            ).instant.compareTo(phaseAt(a, nowUtc).instant),
+          );
 
-    // 2. Next enabled alarm
-    final enabledAlarms = alarms
-        .where((a) => a.enabled)
-        .toList(growable: false);
-    final nextAlarm = enabledAlarms.isNotEmpty ? enabledAlarms.first : null;
+    // 2. Next enabled alarm, soonest first.
+    final localNow = DateTime.now();
+    final enabledAlarms =
+        alarms
+            .where((a) => a.enabled && a.nextOccurrence(localNow) != null)
+            .toList(growable: false)
+          ..sort(
+            (a, b) => a
+                .nextOccurrence(localNow)!
+                .compareTo(b.nextOccurrence(localNow)!),
+          );
+    final nextAlarm = enabledAlarms.firstOrNull;
 
     // 3. World clock cities (default curated list)
     const cities = <Map<String, dynamic>>[
@@ -187,11 +206,11 @@ class WidgetSyncService {
     final targetNextMoment = chosenMoment ?? nextMoments.firstOrNull;
 
     if (targetNextMoment != null) {
-      final diff = targetNextMoment.targetUtc.difference(nowUtc);
+      final target = targetNextMoment.effectiveTargetUtc(nowUtc);
+      final diff = target.difference(nowUtc);
       final absDiff = diff.abs();
       final days = absDiff.inDays;
-      final isToday =
-          absDiff.inHours < 24 && targetNextMoment.targetUtc.day == nowUtc.day;
+      final isToday = absDiff.inHours < 24 && target.day == nowUtc.day;
       final unit = (config?.momentUnit != null && config!.momentUnit != 'days')
           ? config.momentUnit
           : targetNextMoment.countingMode.name;
@@ -217,7 +236,7 @@ class WidgetSyncService {
       );
       await HomeWidget.saveWidgetData<int>(
         'next_moment_target_epoch',
-        targetNextMoment.targetUtc.millisecondsSinceEpoch,
+        target.millisecondsSinceEpoch,
       );
       await HomeWidget.saveWidgetData<String>(
         'next_moment_counting_mode',
@@ -264,7 +283,8 @@ class WidgetSyncService {
 
     if (pastMoments.isNotEmpty) {
       final p = pastMoments.first;
-      final diff = nowUtc.difference(p.targetUtc);
+      final pastTarget = p.effectiveTargetUtc(nowUtc);
+      final diff = nowUtc.difference(pastTarget);
       final pastUnit =
           (config?.momentUnit != null && config!.momentUnit != 'days')
           ? config.momentUnit
@@ -284,7 +304,7 @@ class WidgetSyncService {
       );
       await HomeWidget.saveWidgetData<int>(
         'then_moment_target_epoch',
-        p.targetUtc.millisecondsSinceEpoch,
+        pastTarget.millisecondsSinceEpoch,
       );
       await HomeWidget.saveWidgetData<String>(
         'then_moment_counting_mode',
