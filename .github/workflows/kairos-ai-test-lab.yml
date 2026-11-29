@@ -56,6 +56,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: ${{ github.event.inputs.api_level }}
           profile: ${{ github.event.inputs.device_profile }}
