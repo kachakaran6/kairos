@@ -1,0 +1,5 @@
+• Accurate device local time synchronization across hero clock and time cards.
+• Fixed Android home screen widgets (Kairos Instruments, Dashboard, Clock) launcher preview inflation.
+• Smooth and responsive creation/saving of Moments and past dates.
+• Refined edge-to-edge layout margins in Settings and Instruments.
+• Enhanced native exact alarm scheduling with reliable audio escalation.
