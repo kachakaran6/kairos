@@ -3,86 +3,85 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design/spacing_tokens.dart';
 import '../../../core/theme/theme_extension.dart';
-import '../../../core/time/time_service.dart';
+import '../../../core/time/clock_provider.dart';
+import '../../../core/widgets/depth/depth_button.dart';
+import '../../../core/widgets/depth/raised_card.dart';
+import '../../../core/widgets/kairos_3d_icon.dart';
 import '../../../core/widgets/kairos_chips.dart';
 import '../../../core/widgets/kairos_scaffold.dart';
-import '../../../core/widgets/pill_button.dart';
+import 'timer_controller.dart';
 
-/// Countdown timer with presets and luxury circular progress ring.
-class TimerPage extends StatefulWidget {
+/// Multi-timer countdown with background UTC persistence, presets, +1 min,
+/// tactile DepthButtons, and circular progress ring.
+class TimerPage extends ConsumerStatefulWidget {
   const TimerPage({super.key, this.initialMinutes = 5});
 
   final int initialMinutes;
 
   @override
-  State<TimerPage> createState() => _TimerPageState();
+  ConsumerState<TimerPage> createState() => _TimerPageState();
 }
 
-class _TimerPageState extends State<TimerPage> {
+class _TimerPageState extends ConsumerState<TimerPage> {
   static const List<int> _presets = <int>[1, 5, 10, 25];
+  Timer? _uiTick;
+  final Set<String> _alertedIds = <String>{};
 
-  late int _totalSeconds = widget.initialMinutes * 60;
-  late int _remainingSeconds = widget.initialMinutes * 60;
-  Timer? _ticker;
-
-  bool get _running => _ticker?.isActive ?? false;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.initialMinutes != 5) {
+        final list = ref.read(timerListProvider);
+        if (list.isNotEmpty && !list.first.running) {
+          ref
+              .read(timerListProvider.notifier)
+              .setDuration(list.first.id, widget.initialMinutes);
+        }
+      }
+    });
+    _uiTick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final nowUtc = ref.read(clockProvider).nowUtc();
+      final timers = ref.read(timerListProvider);
+      for (final t in timers) {
+        if (t.running && t.currentRemaining(nowUtc) == 0) {
+          if (_alertedIds.add(t.id)) {
+            ref.read(timerListProvider.notifier).markFinished(t.id);
+            HapticFeedback.heavyImpact();
+            _showFinished(t.label);
+          }
+        } else if (t.running) {
+          _alertedIds.remove(t.id);
+        }
+      }
+      setState(() {});
+    });
+  }
 
   @override
   void dispose() {
-    _ticker?.cancel();
+    _uiTick?.cancel();
     super.dispose();
   }
 
-  void _selectPreset(int minutes) {
-    _ticker?.cancel();
-    setState(() {
-      _totalSeconds = minutes * 60;
-      _remainingSeconds = _totalSeconds;
-    });
+  String _formatHms(int totalSeconds) {
+    final h = (totalSeconds ~/ 3600).toString().padLeft(2, '0');
+    final m = ((totalSeconds % 3600) ~/ 60).toString().padLeft(2, '0');
+    final s = (totalSeconds % 60).toString().padLeft(2, '0');
+    return '$h:$m:$s';
   }
 
-  void _toggle() {
-    if (_running) {
-      _ticker?.cancel();
-      setState(() {});
-      return;
-    }
-    if (_remainingSeconds == 0) return;
-    _ticker = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_remainingSeconds <= 1) {
-        timer.cancel();
-        setState(() => _remainingSeconds = 0);
-        HapticFeedback.mediumImpact();
-        _showFinished();
-        return;
-      }
-      setState(() => _remainingSeconds -= 1);
-    });
-    setState(() {});
-  }
-
-  void _reset() {
-    _ticker?.cancel();
-    setState(() => _remainingSeconds = _totalSeconds);
-  }
-
-  void _addMinute() {
-    setState(() {
-      _totalSeconds += 60;
-      _remainingSeconds += 60;
-    });
-  }
-
-  Future<void> _showFinished() {
+  Future<void> _showFinished(String label) {
     return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text("Time's up"),
-        content: const Text('Your timer has finished.'),
+        content: Text('$label has finished.'),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -97,58 +96,56 @@ class _TimerPageState extends State<TimerPage> {
   Widget build(BuildContext context) {
     final kairos = KairosTheme.of(context);
     final colours = kairos.colours;
-    final progress = _totalSeconds > 0
-        ? (_remainingSeconds / _totalSeconds).clamp(0.0, 1.0)
+    final nowUtc = ref.read(clockProvider).nowUtc();
+    final timers = ref.watch(timerListProvider);
+    final primary = timers.first;
+    final remaining = primary.currentRemaining(nowUtc);
+    final progress = primary.totalSeconds > 0
+        ? remaining / primary.totalSeconds
         : 0.0;
 
     return KairosScaffold(
       title: 'Timer',
       showBackButton: true,
-      body: Column(
+      actions: <Widget>[
+        DepthButton(
+          onPressed: () => ref.read(timerListProvider.notifier).addPreset(5),
+          variant: DepthButtonVariant.icon,
+          semanticsLabel: 'Add another timer',
+          icon: const Kairos3DIcon(name: KairosIconName.add, size: 20),
+        ),
+      ],
+      body: ListView(
+        padding: const EdgeInsets.symmetric(vertical: Space.md),
         children: <Widget>[
-          const Spacer(),
-
-          // Hero circular timer ring
           Center(
             child: SizedBox(
-              width: 270,
-              height: 270,
+              width: 268,
+              height: 268,
               child: CustomPaint(
-                painter: _TimerRingPainter(
+                painter: _RingPainter(
                   progress: progress,
-                  accent: colours.accent,
-                  border: colours.border,
-                  isDark: colours.isDark,
+                  track: colours.border,
+                  arc: colours.accent,
                 ),
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            formatDuration(
-                              Duration(seconds: _remainingSeconds),
-                            ),
-                            style: kairos.typeScale.display.copyWith(
-                              fontSize: 56,
-                              fontWeight: FontWeight.w200,
-                              color: colours.textPrimary,
-                              fontFeatures: const <FontFeature>[
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
+                    children: <Widget>[
+                      const Kairos3DIcon(name: KairosIconName.timer, size: 28),
+                      const SizedBox(height: Space.xs),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _formatHms(remaining),
+                          style: kairos.typeScale.display.copyWith(
+                            fontSize: 48,
+                            fontWeight: FontWeight.w200,
+                            color: colours.textPrimary,
+                            fontFeatures: const <FontFeature>[
+                              FontFeature.tabularFigures(),
+                            ],
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _running ? 'Counting' : 'Paused',
-                        style: kairos.typeScale.caption.copyWith(
-                          color: colours.textTertiary,
-                          letterSpacing: 0.5,
                         ),
                       ),
                     ],
@@ -157,139 +154,162 @@ class _TimerPageState extends State<TimerPage> {
               ),
             ),
           ),
-
-          const SizedBox(height: Space.xl),
-
-          // Preset Chips
+          const SizedBox(height: Space.lg),
           Wrap(
-            spacing: Space.sm,
-            runSpacing: Space.sm,
             alignment: WrapAlignment.center,
-            children: <Widget>[
-              for (final preset in _presets)
-                KairosChoiceChip(
-                  label: '$preset min',
-                  selected: _totalSeconds == preset * 60,
-                  onSelected: (_) => _selectPreset(preset),
-                ),
-            ],
+            spacing: Space.xs,
+            runSpacing: Space.xs,
+            children: _presets.map((minutes) {
+              return KairosChoiceChip(
+                label: '$minutes min',
+                selected: primary.totalSeconds == minutes * 60,
+                onSelected: (_) => ref
+                    .read(timerListProvider.notifier)
+                    .setDuration(primary.id, minutes),
+              );
+            }).toList(),
           ),
-
-          const Spacer(),
-
-          // Primary Controls: Start/Pause & Reset
+          const SizedBox(height: Space.lg),
           Row(
             children: <Widget>[
               Expanded(
-                child: PillButton(
-                  onPressed: _reset,
-                  label: 'Reset',
-                  variant: PillButtonVariant.secondary,
+                child: DepthButton(
+                  onPressed: () => ref
+                      .read(timerListProvider.notifier)
+                      .addMinute(primary.id),
+                  label: '+1 min',
+                  variant: DepthButtonVariant.secondary,
                 ),
               ),
-              const SizedBox(width: Space.md),
+              const SizedBox(width: Space.sm),
               Expanded(
-                flex: 2,
-                child: PillButton(
-                  onPressed: _toggle,
-                  label: _running ? 'Pause' : 'Start',
-                  icon: Icon(
-                    _running ? LucideIcons.pause : LucideIcons.play,
-                    size: 18,
-                  ),
-                  variant: PillButtonVariant.primary,
+                child: DepthButton(
+                  onPressed: () =>
+                      ref.read(timerListProvider.notifier).reset(primary.id),
+                  label: 'Reset',
+                  variant: DepthButtonVariant.secondary,
                 ),
               ),
             ],
           ),
-
-          const SizedBox(height: Space.sm),
-
-          // +1 minute helper button
-          GestureDetector(
-            onTap: _addMinute,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                '+1 minute',
-                style: kairos.typeScale.caption.copyWith(
-                  color: colours.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
+          const SizedBox(height: Space.md),
+          DepthButton(
+            onPressed: () =>
+                ref.read(timerListProvider.notifier).toggle(primary.id),
+            label: primary.running ? 'Pause' : 'Start',
+            variant: DepthButtonVariant.primary,
+          ),
+          if (timers.length > 1) ...<Widget>[
+            const SizedBox(height: Space.xl),
+            Text(
+              'CONCURRENT TIMERS',
+              style: kairos.typeScale.label.copyWith(
+                color: colours.textTertiary,
               ),
             ),
-          ),
-
-          const SizedBox(height: Space.lg),
+            const SizedBox(height: Space.sm),
+            for (final t in timers.skip(1)) ...<Widget>[
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.sm),
+                child: RaisedCard(
+                  padding: const EdgeInsets.all(Space.md),
+                  child: Row(
+                    children: <Widget>[
+                      const Kairos3DIcon(
+                        name: KairosIconName.timer,
+                        size: 22,
+                        showTile: true,
+                        tileSize: 42,
+                      ),
+                      const SizedBox(width: Space.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              t.label,
+                              style: kairos.typeScale.body.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: colours.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              _formatHms(t.currentRemaining(nowUtc)),
+                              style: kairos.typeScale.caption.copyWith(
+                                color: colours.accent,
+                                fontFeatures: const <FontFeature>[
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      DepthButton(
+                        onPressed: () =>
+                            ref.read(timerListProvider.notifier).toggle(t.id),
+                        label: t.running ? 'Pause' : 'Start',
+                        height: 40,
+                        variant: DepthButtonVariant.secondary,
+                      ),
+                      IconButton(
+                        onPressed: () =>
+                            ref.read(timerListProvider.notifier).remove(t.id),
+                        icon: const Kairos3DIcon(
+                          name: KairosIconName.delete,
+                          size: 18,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );
   }
 }
 
-class _TimerRingPainter extends CustomPainter {
-  const _TimerRingPainter({
+class _RingPainter extends CustomPainter {
+  _RingPainter({
     required this.progress,
-    required this.accent,
-    required this.border,
-    required this.isDark,
+    required this.track,
+    required this.arc,
   });
 
   final double progress;
-  final Color accent;
-  final Color border;
-  final bool isDark;
+  final Color track;
+  final Color arc;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 12;
+    final radius = math.min(size.width, size.height) / 2 - 12;
+    const strokeWidth = 6.0;
 
-    // Background track ring
     final trackPaint = Paint()
-      ..color = border
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 7.0;
+      ..strokeWidth = strokeWidth
+      ..color = track;
     canvas.drawCircle(center, radius, trackPaint);
 
-    if (progress <= 0) return;
-
-    // Soft accent glow behind the active arc
-    final glowPaint = Paint()
-      ..color = accent.withValues(alpha: isDark ? 0.25 : 0.15)
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 14.0
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
-
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      math.pi * 2 * progress,
-      false,
-      glowPaint,
-    );
-
-    // Sharp active foreground arc
     final arcPaint = Paint()
-      ..color = accent
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = 7.0;
-
+      ..strokeWidth = strokeWidth
+      ..color = arc;
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: radius),
       -math.pi / 2,
-      math.pi * 2 * progress,
+      2 * math.pi * progress.clamp(0.0, 1.0),
       false,
       arcPaint,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _TimerRingPainter oldDelegate) =>
-      oldDelegate.progress != progress ||
-      oldDelegate.accent != accent ||
-      oldDelegate.border != border ||
-      oldDelegate.isDark != isDark;
+  bool shouldRepaint(covariant _RingPainter old) =>
+      old.progress != progress || old.arc != arc || old.track != track;
 }

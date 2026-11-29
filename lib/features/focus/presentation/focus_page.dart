@@ -3,475 +3,366 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design/radius_tokens.dart';
 import '../../../core/design/spacing_tokens.dart';
 import '../../../core/theme/theme_extension.dart';
-import '../../../core/time/time_service.dart';
+import '../../../core/time/clock_provider.dart';
+import '../../../core/widgets/depth/depth_button.dart';
+import '../../../core/widgets/depth/raised_card.dart';
+import '../../../core/widgets/kairos_3d_icon.dart';
 import '../../../core/widgets/kairos_chips.dart';
 import '../../../core/widgets/kairos_scaffold.dart';
-import '../../../core/widgets/pill_button.dart';
-import '../../../core/widgets/surface_card.dart';
+import 'focus_controller.dart';
 
 enum AmbientSound {
-  off('None', LucideIcons.volumeX),
-  rain('Gentle Rain', LucideIcons.cloudRain),
-  whiteNoise('White Noise', LucideIcons.wind),
-  forest('Forest Wind', LucideIcons.trees),
-  campfire('Campfire', LucideIcons.flame);
+  off('None'),
+  rain('Gentle Rain'),
+  whiteNoise('White Noise'),
+  forest('Forest Wind'),
+  campfire('Campfire');
 
-  const AmbientSound(this.label, this.icon);
+  const AmbientSound(this.label);
   final String label;
-  final IconData icon;
 }
 
-/// Pomodoro and deep work focus timer with visible 8px stroke gradient progress ring,
-/// ambient soundscapes, 7-day streak bar chart, and proper flame iconography.
-class FocusPage extends StatefulWidget {
+/// Persistent Deep Focus & Pomodoro timer with real session/streak storage,
+/// ambient soundscape selector, DepthButtons, and 3D icons.
+class FocusPage extends ConsumerStatefulWidget {
   const FocusPage({super.key});
 
   @override
-  State<FocusPage> createState() => _FocusPageState();
+  ConsumerState<FocusPage> createState() => _FocusPageState();
 }
 
-class _FocusPageState extends State<FocusPage>
-    with SingleTickerProviderStateMixin {
-  int _workMinutes = 25;
-  int _restMinutes = 5;
-
-  late int _remainingSeconds;
-  int _completedSessions = 3;
-  bool _resting = false;
-  AmbientSound _sound = AmbientSound.rain;
-  Timer? _ticker;
-
-  late final AnimationController _pulseController;
-
-  bool get _running => _ticker?.isActive ?? false;
-  int get _totalSeconds => (_resting ? _restMinutes : _workMinutes) * 60;
+class _FocusPageState extends ConsumerState<FocusPage> {
+  Timer? _uiTick;
+  bool _completedTriggered = false;
 
   @override
   void initState() {
     super.initState();
-    _remainingSeconds = _workMinutes * 60;
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    );
+    _uiTick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final nowUtc = ref.read(clockProvider).nowUtc();
+      final focus = ref.read(focusProvider);
+      if (focus.running && focus.currentRemaining(nowUtc) == 0) {
+        if (!_completedTriggered) {
+          _completedTriggered = true;
+          HapticFeedback.heavyImpact();
+          ref.read(focusProvider.notifier).completePhase();
+        }
+      } else if (focus.running) {
+        _completedTriggered = false;
+      }
+      setState(() {});
+    });
   }
 
   @override
   void dispose() {
-    _ticker?.cancel();
-    _pulseController.dispose();
+    _uiTick?.cancel();
     super.dispose();
   }
 
-  void _selectDuration(int minutes) {
-    if (_running) return;
-    HapticFeedback.selectionClick();
-    setState(() {
-      _workMinutes = minutes;
-      if (!_resting) {
-        _remainingSeconds = minutes * 60;
-      }
-    });
-  }
-
-  void _toggle() {
-    HapticFeedback.lightImpact();
-    if (_running) {
-      _ticker?.cancel();
-      _pulseController.stop();
-      setState(() {});
-      return;
-    }
-    if (_sound != AmbientSound.off) {
-      _pulseController.repeat(reverse: true);
-    }
-    _ticker = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_remainingSeconds <= 1) {
-        timer.cancel();
-        _pulseController.stop();
-        HapticFeedback.heavyImpact();
-        setState(() {
-          if (_resting) {
-            _resting = false;
-            _remainingSeconds = _workMinutes * 60;
-          } else {
-            _completedSessions += 1;
-            _resting = true;
-            _remainingSeconds = _restMinutes * 60;
-          }
-        });
-        return;
-      }
-      setState(() => _remainingSeconds -= 1);
-    });
-    setState(() {});
-  }
-
-  void _reset() {
-    HapticFeedback.lightImpact();
-    _ticker?.cancel();
-    _pulseController.stop();
-    setState(() {
-      _resting = false;
-      _remainingSeconds = _workMinutes * 60;
-    });
+  String _formatHms(int totalSeconds) {
+    final h = (totalSeconds ~/ 3600).toString().padLeft(2, '0');
+    final m = ((totalSeconds % 3600) ~/ 60).toString().padLeft(2, '0');
+    final s = (totalSeconds % 60).toString().padLeft(2, '0');
+    return '$h:$m:$s';
   }
 
   @override
   Widget build(BuildContext context) {
     final kairos = KairosTheme.of(context);
     final colours = kairos.colours;
-    final progress = _totalSeconds > 0
-        ? (_remainingSeconds / _totalSeconds).clamp(0.0, 1.0)
+    final focus = ref.watch(focusProvider);
+    final nowUtc = ref.read(clockProvider).nowUtc();
+    final remaining = focus.currentRemaining(nowUtc);
+    final progress = focus.totalSeconds > 0
+        ? remaining / focus.totalSeconds
         : 0.0;
+    final activeDays = focus.weeklyCounts.where((c) => c > 0).length;
 
     return KairosScaffold(
       title: 'Focus',
       showBackButton: true,
       body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: Space.md),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            // Session Length Chips at the top
             Center(
-              child: Wrap(
-                spacing: Space.sm,
-                alignment: WrapAlignment.center,
-                children: <int>[15, 25, 45, 60].map((minutes) {
-                  return KairosChoiceChip(
-                    label: '$minutes min',
-                    selected: _workMinutes == minutes && !_resting,
-                    onSelected: (_) => _selectDuration(minutes),
-                  );
-                }).toList(),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: colours.accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(RadiusTokens.pill),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const Kairos3DIcon(name: KairosIconName.focus, size: 18),
+                    const SizedBox(width: 8),
+                    Text(
+                      focus.resting
+                          ? 'REST BREAK'
+                          : 'DEEP FOCUS · ${focus.completedSessions} DONE',
+                      style: kairos.typeScale.caption.copyWith(
+                        color: colours.accent,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: Space.xl),
-
-            // Visible 8px Stroke Gradient Focus Ring
+            const SizedBox(height: Space.lg),
             Center(
               child: SizedBox(
-                width: 260,
-                height: 260,
+                width: 248,
+                height: 248,
                 child: CustomPaint(
                   painter: _FocusRingPainter(
                     progress: progress,
-                    accent: _resting ? colours.success : colours.accent,
-                    border: colours.border,
-                    resting: _resting,
+                    trackColor: colours.border,
+                    arcColor: colours.accent,
                   ),
                   child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(
-                          _resting ? 'REST' : 'FOCUS',
-                          style: kairos.typeScale.caption.copyWith(
-                            color: _resting ? colours.success : colours.accent,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.5,
-                          ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _formatHms(remaining),
+                        style: kairos.typeScale.display.copyWith(
+                          fontSize: 48,
+                          fontWeight: FontWeight.w200,
+                          color: colours.textPrimary,
+                          fontFeatures: const <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
                         ),
-                        const SizedBox(height: 6),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              formatDuration(
-                                Duration(seconds: _remainingSeconds),
-                              ),
-                              style: kairos.typeScale.display.copyWith(
-                                fontSize: 54,
-                                fontWeight: FontWeight.w200,
-                                color: colours.textPrimary,
-                                fontFeatures: const <FontFeature>[
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '$_completedSessions sessions completed',
-                          style: kairos.typeScale.caption.copyWith(
-                            color: colours.textSecondary,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-
-            const SizedBox(height: Space.xl),
-
-            // Action Buttons
+            const SizedBox(height: Space.lg),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: Space.xs,
+              runSpacing: Space.xs,
+              children: <int>[15, 25, 45, 50].map((min) {
+                return KairosChoiceChip(
+                  label: '$min min',
+                  selected: focus.workMinutes == min,
+                  onSelected: (_) =>
+                      ref.read(focusProvider.notifier).selectDuration(min),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: Space.lg),
             Row(
               children: <Widget>[
                 Expanded(
-                  child: PillButton(
-                    onPressed: _reset,
+                  child: DepthButton(
+                    onPressed: () => ref.read(focusProvider.notifier).reset(),
                     label: 'Reset',
-                    variant: PillButtonVariant.secondary,
+                    variant: DepthButtonVariant.secondary,
                   ),
                 ),
-                const SizedBox(width: Space.md),
+                const SizedBox(width: Space.sm),
                 Expanded(
                   flex: 2,
-                  child: PillButton(
-                    onPressed: _toggle,
-                    label: _running ? 'Pause' : 'Start Focus',
-                    icon: Icon(
-                      _running ? LucideIcons.pause : LucideIcons.play,
-                      size: 18,
-                    ),
-                    variant: PillButtonVariant.primary,
+                  child: DepthButton(
+                    onPressed: () => ref.read(focusProvider.notifier).toggle(),
+                    label: focus.running
+                        ? 'Pause'
+                        : (focus.resting ? 'Start Break' : 'Start Focus'),
+                    variant: DepthButtonVariant.primary,
                   ),
                 ),
               ],
             ),
-
             const SizedBox(height: Space.xl),
-
-            // Ambient Soundscapes
-            SurfaceCard(
+            RaisedCard(
               padding: const EdgeInsets.all(Space.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: <Widget>[
-                      Row(
-                        children: [
-                          Icon(
-                            LucideIcons.headphones,
-                            size: 16,
-                            color: colours.accent,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Ambient Soundscape',
-                            style: kairos.typeScale.section.copyWith(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: colours.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (_running && _sound != AmbientSound.off)
-                        Text(
-                          'Playing',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: colours.accent,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: Space.md),
-                  Wrap(
-                    spacing: Space.sm,
-                    runSpacing: Space.sm,
-                    children: AmbientSound.values.map((sound) {
-                      final isSelected = _sound == sound;
-                      return KairosChoiceChip(
-                        label: sound.label,
-                        icon: Icon(sound.icon, size: 15),
-                        selected: isSelected,
-                        onSelected: (_) {
-                          HapticFeedback.selectionClick();
-                          setState(() => _sound = sound);
-                        },
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: Space.md),
-
-            // Weekly Activity Streak
-            SurfaceCard(
-              padding: const EdgeInsets.all(Space.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          'Weekly Activity & Streak',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: kairos.typeScale.section.copyWith(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: colours.textPrimary,
-                          ),
-                        ),
+                      const Kairos3DIcon(
+                        name: KairosIconName.sound,
+                        size: 20,
+                        showTile: true,
+                        tileSize: 38,
                       ),
                       const SizedBox(width: Space.sm),
-                      Row(
-                        children: [
-                          Icon(
-                            LucideIcons.flame,
-                            size: 16,
-                            color: colours.accent,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '4-Day Streak',
-                            style: kairos.typeScale.caption.copyWith(
-                              color: colours.accent,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
+                      Text(
+                        'Ambient Soundscape',
+                        style: kairos.typeScale.section.copyWith(
+                          color: colours.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: Space.md),
-                  _buildWeeklyHeatMap(context),
                   const SizedBox(height: Space.sm),
-                  Text(
-                    '18 sessions completed this week • 7.5 hours focused',
-                    style: kairos.typeScale.caption.copyWith(
-                      color: colours.textSecondary,
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: AmbientSound.values.map((s) {
+                        final selected = focus.soundName == s.label;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: Space.xs),
+                          child: KairosChoiceChip(
+                            label: s.label,
+                            selected: selected,
+                            onSelected: (_) => ref
+                                .read(focusProvider.notifier)
+                                .setSoundName(s.label),
+                          ),
+                        );
+                      }).toList(),
                     ),
                   ),
                 ],
               ),
             ),
-
+            const SizedBox(height: Space.md),
+            RaisedCard(
+              padding: const EdgeInsets.all(Space.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: <Widget>[
+                      Text(
+                        'Weekly Activity & Streak',
+                        style: kairos.typeScale.section.copyWith(
+                          color: colours.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Row(
+                        children: <Widget>[
+                          const Kairos3DIcon(
+                            name: KairosIconName.flame,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '$activeDays-Day Streak',
+                            style: kairos.typeScale.caption.copyWith(
+                              color: colours.accent,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.md),
+                  SizedBox(
+                    height: 64,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: List<Widget>.generate(7, (i) {
+                        const days = <String>[
+                          'M',
+                          'T',
+                          'W',
+                          'T',
+                          'F',
+                          'S',
+                          'S',
+                        ];
+                        final count = focus.weeklyCounts[i];
+                        final barH = (10.0 + count * 12.0).clamp(10.0, 44.0);
+                        return Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: <Widget>[
+                            Container(
+                              width: 14,
+                              height: barH,
+                              decoration: BoxDecoration(
+                                color: count > 0
+                                    ? colours.accent
+                                    : colours.border,
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              days[i],
+                              style: kairos.typeScale.caption.copyWith(
+                                color: colours.textSecondary,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        );
+                      }),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: Space.xl),
           ],
         ),
       ),
     );
   }
-
-  Widget _buildWeeklyHeatMap(BuildContext context) {
-    final kairos = KairosTheme.of(context);
-    const days = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const sessionsPerDay = <int>[4, 5, 3, 4, 2, 0, 0];
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: <Widget>[
-        for (var i = 0; i < 7; i++) ...<Widget>[
-          Column(
-            children: <Widget>[
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: sessionsPerDay[i] == 0
-                      ? kairos.colours.surfaceElevated
-                      : (sessionsPerDay[i] >= 4
-                            ? kairos.colours.accent
-                            : kairos.colours.accent.withValues(alpha: 0.2)),
-                  borderRadius: BorderRadius.circular(RadiusTokens.md),
-                  border: Border.all(
-                    color: sessionsPerDay[i] > 0
-                        ? kairos.colours.accent
-                        : kairos.colours.border,
-                    width: 1.0,
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    sessionsPerDay[i] > 0 ? '${sessionsPerDay[i]}' : '',
-                    style: kairos.typeScale.caption.copyWith(
-                      color: sessionsPerDay[i] >= 4
-                          ? kairos.colours.onAccent
-                          : kairos.colours.textPrimary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                days[i],
-                style: kairos.typeScale.caption.copyWith(
-                  color: kairos.colours.textSecondary,
-                  fontSize: 11,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
 }
 
 class _FocusRingPainter extends CustomPainter {
-  const _FocusRingPainter({
+  _FocusRingPainter({
     required this.progress,
-    required this.accent,
-    required this.border,
-    required this.resting,
+    required this.trackColor,
+    required this.arcColor,
   });
 
   final double progress;
-  final Color accent;
-  final Color border;
-  final bool resting;
+  final Color trackColor;
+  final Color arcColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 12;
+    final radius = math.min(size.width, size.height) / 2 - 12;
 
-    // Background track ring
-    final trackPaint = Paint()
-      ..color = border
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 8.0;
-    canvas.drawCircle(center, radius, trackPaint);
-
-    if (progress <= 0) return;
-
-    // 8px Stroke Gradient Active Arc
-    final arcRect = Rect.fromCircle(center: center, radius: radius);
-    final gradient = SweepGradient(
-      startAngle: -math.pi / 2,
-      endAngle: 3 * math.pi / 2,
-      colors: <Color>[accent.withValues(alpha: 0.5), accent],
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 9.0
+        ..color = trackColor,
     );
 
-    final arcPaint = Paint()
-      ..shader = gradient.createShader(arcRect)
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 8.0;
-
     canvas.drawArc(
-      arcRect,
+      Rect.fromCircle(center: center, radius: radius),
       -math.pi / 2,
-      math.pi * 2 * progress,
+      2 * math.pi * progress.clamp(0.0, 1.0),
       false,
-      arcPaint,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 9.0
+        ..strokeCap = StrokeCap.round
+        ..color = arcColor,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _FocusRingPainter oldDelegate) =>
-      oldDelegate.progress != progress ||
-      oldDelegate.accent != accent ||
-      oldDelegate.border != border ||
-      oldDelegate.resting != resting;
+  bool shouldRepaint(covariant _FocusRingPainter old) =>
+      old.progress != progress || old.arcColor != arcColor;
 }

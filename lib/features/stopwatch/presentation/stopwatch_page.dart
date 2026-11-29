@@ -2,60 +2,51 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design/spacing_tokens.dart';
 import '../../../core/theme/theme_extension.dart';
+import '../../../core/time/clock_provider.dart';
+import '../../../core/widgets/depth/depth_button.dart';
+import '../../../core/widgets/depth/raised_card.dart';
+import '../../../core/widgets/kairos_3d_icon.dart';
 import '../../../core/widgets/kairos_scaffold.dart';
-import '../../../core/widgets/pill_button.dart';
-import '../../../core/widgets/surface_card.dart';
+import 'stopwatch_controller.dart';
 
-/// Monotonic stopwatch with luxury sweeping analog-style dial and lap highlight.
-class StopwatchPage extends StatefulWidget {
+/// Monotonic persistent stopwatch with true split lap durations, best/worst
+/// lap badges, sweeping dial, and DepthButtons.
+class StopwatchPage extends ConsumerStatefulWidget {
   const StopwatchPage({super.key});
 
   @override
-  State<StopwatchPage> createState() => _StopwatchPageState();
+  ConsumerState<StopwatchPage> createState() => _StopwatchPageState();
 }
 
-class _StopwatchPageState extends State<StopwatchPage> {
-  final Stopwatch _stopwatch = Stopwatch();
-  final List<Duration> _laps = <Duration>[];
+class _StopwatchPageState extends ConsumerState<StopwatchPage> {
   Timer? _repaint;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTicker();
+  }
+
+  void _syncTicker() {
+    final running = ref.read(stopwatchProvider).running;
+    if (running && _repaint == null) {
+      _repaint = Timer.periodic(const Duration(milliseconds: 30), (_) {
+        if (mounted) setState(() {});
+      });
+    } else if (!running && _repaint != null) {
+      _repaint?.cancel();
+      _repaint = null;
+    }
+  }
 
   @override
   void dispose() {
     _repaint?.cancel();
     super.dispose();
-  }
-
-  void _toggle() {
-    setState(() {
-      if (_stopwatch.isRunning) {
-        _stopwatch.stop();
-        _repaint?.cancel();
-      } else {
-        _stopwatch.start();
-        _repaint = Timer.periodic(const Duration(milliseconds: 30), (_) {
-          if (mounted) setState(() {});
-        });
-      }
-    });
-  }
-
-  void _lap() {
-    if (_stopwatch.elapsed == Duration.zero) return;
-    setState(() => _laps.insert(0, _stopwatch.elapsed));
-  }
-
-  void _reset() {
-    _repaint?.cancel();
-    setState(() {
-      _stopwatch
-        ..stop()
-        ..reset();
-      _laps.clear();
-    });
   }
 
   String _formatMain(Duration value) {
@@ -75,14 +66,21 @@ class _StopwatchPageState extends State<StopwatchPage> {
   Widget build(BuildContext context) {
     final kairos = KairosTheme.of(context);
     final colours = kairos.colours;
-    final elapsed = _stopwatch.elapsed;
-    final secondsSweep = (elapsed.inMilliseconds % 60000) / 60000.0;
+    final sw = ref.watch(stopwatchProvider);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncTicker();
+    });
 
-    Duration? bestLap;
-    Duration? worstLap;
-    if (_laps.length > 1) {
-      bestLap = _laps.reduce((a, b) => a < b ? a : b);
-      worstLap = _laps.reduce((a, b) => a > b ? a : b);
+    final nowUtc = ref.read(clockProvider).nowUtc();
+    final elapsed = sw.elapsedAt(nowUtc);
+    final secondsSweep = (elapsed.inMilliseconds % 60000) / 60000.0;
+    final splits = sw.lapSplitsMs;
+
+    int? bestMs;
+    int? worstMs;
+    if (splits.length > 1) {
+      bestMs = splits.reduce(math.min);
+      worstMs = splits.reduce(math.max);
     }
 
     return KairosScaffold(
@@ -90,44 +88,56 @@ class _StopwatchPageState extends State<StopwatchPage> {
       showBackButton: true,
       body: Column(
         children: <Widget>[
-          const Spacer(),
-
-          // Sweeping dial with central numerals
+          const SizedBox(height: Space.md),
           Center(
             child: SizedBox(
-              width: 290,
-              height: 290,
+              width: 264,
+              height: 264,
               child: CustomPaint(
-                painter: _SweepingDialPainter(
-                  sweepFraction: secondsSweep,
-                  accent: colours.accent,
-                  border: colours.border,
+                painter: _StopwatchDialPainter(
+                  sweepProgress: secondsSweep,
+                  trackColor: colours.border,
+                  accentColor: colours.accent,
+                  tickColor: colours.textTertiary.withValues(alpha: 0.4),
                 ),
                 child: Center(
-                  child: Row(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
                     children: <Widget>[
-                      Text(
-                        _formatMain(elapsed),
-                        style: kairos.typeScale.display.copyWith(
-                          fontSize: 44,
-                          fontWeight: FontWeight.w200,
-                          color: colours.textPrimary,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
+                      const Kairos3DIcon(
+                        name: KairosIconName.stopwatch,
+                        size: 24,
                       ),
-                      Text(
-                        _formatCentis(elapsed),
-                        style: kairos.typeScale.title.copyWith(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w400,
-                          color: colours.accent,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
+                      const SizedBox(height: Space.xs),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: <Widget>[
+                            Text(
+                              _formatMain(elapsed),
+                              style: kairos.typeScale.display.copyWith(
+                                fontSize: 44,
+                                fontWeight: FontWeight.w200,
+                                color: colours.textPrimary,
+                                fontFeatures: const <FontFeature>[
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              _formatCentis(elapsed),
+                              style: kairos.typeScale.title.copyWith(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w400,
+                                color: colours.accent,
+                                fontFeatures: const <FontFeature>[
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -137,127 +147,115 @@ class _StopwatchPageState extends State<StopwatchPage> {
               ),
             ),
           ),
-
           const SizedBox(height: Space.lg),
-
-          // Action controls
+          Expanded(
+            child: splits.isEmpty
+                ? Center(
+                    child: Text(
+                      'Tap Lap while running to record splits.',
+                      style: kairos.typeScale.caption.copyWith(
+                        color: colours.textTertiary,
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: splits.length,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(height: Space.xs),
+                    itemBuilder: (context, index) {
+                      final splitMs = splits[index];
+                      final split = Duration(milliseconds: splitMs);
+                      final isBest = bestMs != null && splitMs == bestMs;
+                      final isWorst = worstMs != null && splitMs == worstMs;
+                      return RaisedCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.md,
+                          vertical: Space.sm,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: <Widget>[
+                            Row(
+                              children: <Widget>[
+                                Text(
+                                  'Lap ${splits.length - index}',
+                                  style: kairos.typeScale.body.copyWith(
+                                    color: colours.textSecondary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                if (isBest || isWorst) ...<Widget>[
+                                  const SizedBox(width: Space.sm),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          (isBest
+                                                  ? colours.accent
+                                                  : colours.danger)
+                                              .withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      isBest ? 'Best' : 'Slowest',
+                                      style: kairos.typeScale.caption.copyWith(
+                                        color: isBest
+                                            ? colours.accent
+                                            : colours.danger,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            Text(
+                              '${_formatMain(split)}${_formatCentis(split)}',
+                              style: kairos.typeScale.body.copyWith(
+                                color: isBest
+                                    ? colours.accent
+                                    : (isWorst
+                                          ? colours.danger
+                                          : colours.textPrimary),
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: const <FontFeature>[
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          const SizedBox(height: Space.md),
           Row(
             children: <Widget>[
               Expanded(
-                child: PillButton(
-                  onPressed: _stopwatch.isRunning ? _lap : null,
-                  label: 'Lap',
-                  variant: PillButtonVariant.secondary,
+                child: DepthButton(
+                  onPressed: sw.running
+                      ? () => ref.read(stopwatchProvider.notifier).lap()
+                      : () => ref.read(stopwatchProvider.notifier).reset(),
+                  label: sw.running ? 'Lap' : 'Reset',
+                  variant: DepthButtonVariant.secondary,
                 ),
               ),
-              const SizedBox(width: Space.md),
+              const SizedBox(width: Space.sm),
               Expanded(
-                flex: 2,
-                child: PillButton(
-                  onPressed: _toggle,
-                  label: _stopwatch.isRunning ? 'Pause' : 'Start',
-                  icon: Icon(
-                    _stopwatch.isRunning ? LucideIcons.pause : LucideIcons.play,
-                    size: 18,
-                  ),
-                  variant: PillButtonVariant.primary,
+                child: DepthButton(
+                  onPressed: () =>
+                      ref.read(stopwatchProvider.notifier).toggle(),
+                  label: sw.running ? 'Stop' : 'Start',
+                  variant: DepthButtonVariant.primary,
                 ),
               ),
             ],
           ),
-
-          const SizedBox(height: Space.xs),
-          GestureDetector(
-            onTap: _reset,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                'Reset',
-                style: kairos.typeScale.caption.copyWith(
-                  color: colours.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ),
-
-          const Spacer(),
-
-          // Laps list with best and worst laps highlighted
-          if (_laps.isNotEmpty)
-            SizedBox(
-              height: 180,
-              child: SurfaceCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                child: ListView.separated(
-                  itemCount: _laps.length,
-                  separatorBuilder: (_, __) =>
-                      Divider(height: 12, color: colours.border),
-                  itemBuilder: (context, index) {
-                    final lapNumber = _laps.length - index;
-                    final lapTime = _laps[index];
-                    final isBest = lapTime == bestLap;
-                    final isWorst = lapTime == worstLap;
-
-                    final lapColor = isBest
-                        ? colours.success
-                        : (isWorst ? colours.danger : colours.textPrimary);
-
-                    return Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: <Widget>[
-                        Row(
-                          children: [
-                            Text(
-                              'Lap $lapNumber',
-                              style: kairos.typeScale.caption.copyWith(
-                                color: colours.textSecondary,
-                              ),
-                            ),
-                            if (isBest) ...[
-                              const SizedBox(width: 6),
-                              Text(
-                                'FASTEST',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: colours.success,
-                                ),
-                              ),
-                            ],
-                            if (isWorst) ...[
-                              const SizedBox(width: 6),
-                              Text(
-                                'SLOWEST',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: colours.danger,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        Text(
-                          '${_formatMain(lapTime)}${_formatCentis(lapTime)}',
-                          style: kairos.typeScale.section.copyWith(
-                            color: lapColor,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const <FontFeature>[
-                              FontFeature.tabularFigures(),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-
           const SizedBox(height: Space.md),
         ],
       ),
@@ -265,72 +263,69 @@ class _StopwatchPageState extends State<StopwatchPage> {
   }
 }
 
-class _SweepingDialPainter extends CustomPainter {
-  const _SweepingDialPainter({
-    required this.sweepFraction,
-    required this.accent,
-    required this.border,
+class _StopwatchDialPainter extends CustomPainter {
+  _StopwatchDialPainter({
+    required this.sweepProgress,
+    required this.trackColor,
+    required this.accentColor,
+    required this.tickColor,
   });
 
-  final double sweepFraction;
-  final Color accent;
-  final Color border;
+  final double sweepProgress;
+  final Color trackColor;
+  final Color accentColor;
+  final Color tickColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 10;
+    final radius = math.min(size.width, size.height) / 2 - 12;
 
-    // Track circle
-    final trackPaint = Paint()
-      ..color = border
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
-    canvas.drawCircle(center, radius, trackPaint);
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.0
+        ..color = trackColor,
+    );
 
-    // 12 clock tick marks
     final tickPaint = Paint()
-      ..color = border
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round
+      ..color = tickColor;
 
-    for (int i = 0; i < 12; i++) {
-      final angle = (i * 30) * math.pi / 180;
-      final outer = Offset(
-        center.dx + radius * math.sin(angle),
-        center.dy - radius * math.cos(angle),
+    for (var i = 0; i < 60; i++) {
+      final angle = (i / 60.0) * 2 * math.pi - math.pi / 2;
+      final isMajor = i % 5 == 0;
+      final inner = radius - (isMajor ? 11.0 : 6.0);
+      canvas.drawLine(
+        Offset(
+          center.dx + inner * math.cos(angle),
+          center.dy + inner * math.sin(angle),
+        ),
+        Offset(
+          center.dx + radius * math.cos(angle),
+          center.dy + radius * math.sin(angle),
+        ),
+        tickPaint,
       );
-      final inner = Offset(
-        center.dx + (radius - 6) * math.sin(angle),
-        center.dy - (radius - 6) * math.cos(angle),
-      );
-      canvas.drawLine(inner, outer, tickPaint);
     }
 
-    // Sweeping accent hand
-    final handAngle = sweepFraction * 2 * math.pi - math.pi / 2;
-    final handPaint = Paint()
-      ..color = accent
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 2.5;
-
-    final handTip = Offset(
-      center.dx + radius * math.cos(handAngle),
-      center.dy + radius * math.sin(handAngle),
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      2 * math.pi * sweepProgress,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.5
+        ..strokeCap = StrokeCap.round
+        ..color = accentColor,
     );
-    canvas.drawLine(center, handTip, handPaint);
-
-    // Center pivot dot
-    final dotPaint = Paint()
-      ..color = accent
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(center, 4, dotPaint);
   }
 
   @override
-  bool shouldRepaint(covariant _SweepingDialPainter oldDelegate) =>
-      oldDelegate.sweepFraction != sweepFraction ||
-      oldDelegate.accent != accent ||
-      oldDelegate.border != border;
+  bool shouldRepaint(covariant _StopwatchDialPainter old) =>
+      old.sweepProgress != sweepProgress || old.accentColor != accentColor;
 }
