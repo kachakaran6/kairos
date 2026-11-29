@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../design/spacing_tokens.dart';
 import '../theme/theme_extension.dart';
+import 'depth/depth_button.dart';
 
 /// One consistent top bar and layout structure for all Kairos screens.
 class KairosScaffold extends StatelessWidget {
@@ -117,41 +118,13 @@ class _CircularBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kairos = KairosTheme.of(context);
-
-    return Semantics(
-      button: true,
-      label: 'Back',
-      child: Tooltip(
-        message: 'Back',
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: Center(
-            child: InkResponse(
-              onTap: onPressed,
-              containedInkWell: true,
-              highlightShape: BoxShape.circle,
-              radius: 24,
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: kairos.colours.surfaceElevated.withValues(alpha: 0.6),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: kairos.colours.border, width: 1),
-                ),
-                child: Center(
-                  child: Icon(
-                    LucideIcons.chevronLeft,
-                    color: kairos.colours.textPrimary,
-                    size: 20,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+    return Tooltip(
+      message: 'Back',
+      child: DepthButton(
+        onPressed: onPressed,
+        variant: DepthButtonVariant.icon,
+        semanticsLabel: 'Back',
+        icon: const Icon(LucideIcons.chevronLeft, size: 20),
       ),
     );
   }
