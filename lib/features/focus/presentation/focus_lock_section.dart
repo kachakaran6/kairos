@@ -53,6 +53,35 @@ class _FocusLockSectionState extends ConsumerState<FocusLockSection>
     }
   }
 
+  Future<void> _showAccessibilityDisclosure(FocusLockNotifier notifier) async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Accessibility Service Disclosure'),
+        content: const Text(
+          'Kairos Focus Lock uses the Android AccessibilityService API only to detect when you open an app you chose to block during an active Focus Lock session, so it can display the Focus Lock screen.\n\n'
+          '• No personal or sensitive data is collected or shared.\n'
+          '• Screen content and keystrokes are never read.\n'
+          '• All checks stay 100% local on your device.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Decline'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Accept & Continue'),
+          ),
+        ],
+      ),
+    );
+    if (accepted == true) {
+      await notifier.openAccessibilitySettings();
+    }
+  }
+
   String _formatMinutes(int totalMin) {
     final h = (totalMin ~/ 60).toString().padLeft(2, '0');
     final m = (totalMin % 60).toString().padLeft(2, '0');
@@ -320,7 +349,7 @@ class _FocusLockSectionState extends ConsumerState<FocusLockSection>
                     _PermissionRow(
                       label: 'App Blocker (Accessibility)',
                       granted: lock.accessibilityGranted,
-                      onGrant: notifier.openAccessibilitySettings,
+                      onGrant: () => _showAccessibilityDisclosure(notifier),
                     ),
                     _PermissionRow(
                       label: 'WhatsApp VIP Filter',
