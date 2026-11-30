@@ -32,7 +32,8 @@ class _RollingDigitState extends State<RollingDigit>
   void initState() {
     super.initState();
     _oldDigit = widget.digit;
-    _controller = AnimationController(vsync: this, duration: widget.duration);
+    _controller = AnimationController(vsync: this, duration: widget.duration)
+      ..value = 1.0;
   }
 
   @override
@@ -57,7 +58,8 @@ class _RollingDigitState extends State<RollingDigit>
   @override
   Widget build(BuildContext context) {
     final fontSize = widget.style.fontSize ?? 14;
-    final slotWidth = fontSize * widget.width;
+    final charCount = widget.digit.isEmpty ? 1 : widget.digit.length;
+    final slotWidth = fontSize * widget.width * charCount;
     final slotHeight = fontSize * widget.height;
     final duration = widget.reduceMotion
         ? const Duration(milliseconds: 80)
@@ -84,15 +86,15 @@ class _RollingDigitState extends State<RollingDigit>
                   if (_controller.isAnimating)
                     // old digit slides up 40% and fades out
                     SlideTransition(
-                    position: Tween<Offset>(
-                      begin: Offset.zero,
-                      end: const Offset(0, -0.4),
-                    ).animate(animation),
-                    child: Opacity(
-                      opacity: (1.0 - t).clamp(0.0, 1.0),
-                      child: _digitText(_oldDigit, widget.style),
+                      position: Tween<Offset>(
+                        begin: Offset.zero,
+                        end: const Offset(0, -0.4),
+                      ).animate(animation),
+                      child: Opacity(
+                        opacity: (1.0 - t).clamp(0.0, 1.0),
+                        child: _digitText(_oldDigit, widget.style),
+                      ),
                     ),
-                  ),
                   // new digit slides in from below 40% and fades in
                   SlideTransition(
                     position: Tween<Offset>(
@@ -100,7 +102,9 @@ class _RollingDigitState extends State<RollingDigit>
                       end: Offset.zero,
                     ).animate(animation),
                     child: Opacity(
-                      opacity: _controller.isAnimating ? t.clamp(0.0, 1.0) : 1.0,
+                      opacity: _controller.isAnimating
+                          ? t.clamp(0.0, 1.0)
+                          : 1.0,
                       child: _digitText(widget.digit, widget.style),
                     ),
                   ),
