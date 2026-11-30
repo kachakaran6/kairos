@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kairos_accessibility_desc">Kairos Focus Lock uses this service only to detect when you open a blocked app during an active Focus Lock session and show the Focus Lock screen.</string>
+</resources>

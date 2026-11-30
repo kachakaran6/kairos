@@ -15,6 +15,7 @@ import '../../../core/widgets/kairos_3d_icon.dart';
 import '../../../core/widgets/kairos_chips.dart';
 import '../../../core/widgets/kairos_scaffold.dart';
 import 'focus_controller.dart';
+import 'focus_lock_section.dart';
 
 enum AmbientSound {
   off('None'),
@@ -189,6 +190,7 @@ class _FocusPageState extends ConsumerState<FocusPage> {
                 ),
               ],
             ),
+            const FocusLockSection(),
             const SizedBox(height: Space.xl),
             RaisedCard(
               padding: const EdgeInsets.all(Space.md),
@@ -316,6 +318,7 @@ class _FocusPageState extends ConsumerState<FocusPage> {
                 ],
               ),
             ),
+            const FocusLockSection(),
             const SizedBox(height: Space.xl),
           ],
         ),
