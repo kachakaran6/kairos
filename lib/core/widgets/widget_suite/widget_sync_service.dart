@@ -7,6 +7,7 @@ import '../../../features/alarm/presentation/alarm_controller.dart';
 import '../../../features/moments/domain/moment_phase.dart';
 import '../../../features/moments/presentation/moment_controller.dart';
 import '../../../features/settings/presentation/settings_controller.dart';
+import 'kairos_widget_canvas.dart';
 import 'widget_artwork_renderer.dart';
 import 'widget_config.dart';
 import 'widget_data_snapshot.dart';
@@ -29,9 +30,10 @@ class WidgetSyncService {
 
   Future<void> syncConfig(WidgetConfig config, {int? appWidgetId}) async {
     final jsonStr = jsonEncode(config.toJson());
-    if (appWidgetId != null) {
+    final id = appWidgetId ?? config.appWidgetId;
+    if (id != null) {
       await HomeWidget.saveWidgetData<String>(
-        'kairos_widget_config_$appWidgetId',
+        'kairos_widget_config_$id',
         jsonStr,
       );
     } else {
@@ -50,6 +52,8 @@ class WidgetSyncService {
     await HomeWidget.saveWidgetData<bool>('show_seconds', config.showSeconds);
     await HomeWidget.saveWidgetData<String>('font_style', config.fontStyle);
 
+    await _renderCanvas(config, id);
+
     for (final cls in widgetProviderClasses) {
       try {
         await HomeWidget.updateWidget(
@@ -59,6 +63,125 @@ class WidgetSyncService {
       } catch (_) {}
     }
   }
+
+  Future<void> _renderCanvas(WidgetConfig config, int? appWidgetId) async {
+    final data = _buildSnapshot(config);
+    final size = _sizeFor(config.sizeClass);
+    final key = appWidgetId != null
+        ? 'kairos_widget_$appWidgetId'
+        : 'kairos_widget_global';
+    try {
+      await HomeWidget.renderFlutterWidget(
+        KairosWidgetCanvas(spec: config, data: data, size: size),
+        key: key,
+        logicalSize: size,
+        pixelRatio: 3.0,
+      );
+      await HomeWidget.saveWidgetData<String>(
+        'kairos_widget_bitmap_${appWidgetId ?? 'global'}',
+        key,
+      );
+      await HomeWidget.saveWidgetData<bool>(
+        'kairos_widget_render_ok_${appWidgetId ?? 'global'}',
+        true,
+      );
+    } catch (e) {
+      // Safe fallback: native shows "Open Kairos"; never crash.
+      await HomeWidget.saveWidgetData<bool>(
+        'kairos_widget_render_ok_${appWidgetId ?? 'global'}',
+        false,
+      );
+      await HomeWidget.saveWidgetData<String>(
+        'kairos_widget_render_error_${appWidgetId ?? 'global'}',
+        e.toString(),
+      );
+    }
+  }
+
+  KairosWidgetDataSnapshot _buildSnapshot(WidgetConfig config) {
+    final nowUtc = DateTime.now().toUtc();
+    final moments = _ref.read(momentListProvider).value ?? const [];
+    final alarms = _ref.read(alarmListProvider).value ?? const [];
+    final settings = _ref.read(settingsProvider);
+
+    final nextMoments = moments
+        .where((m) => phaseAt(m, nowUtc) is! ThenPhase)
+        .map(
+          (m) =>
+              jsonDecode(KairosWidgetDataSnapshot.encodeMoment(m, nowUtc))
+                  as Map<String, dynamic>,
+        )
+        .toList(growable: false);
+    final pastMoments = moments
+        .where((m) => phaseAt(m, nowUtc) is ThenPhase)
+        .map(
+          (m) =>
+              jsonDecode(KairosWidgetDataSnapshot.encodeMoment(m, nowUtc))
+                  as Map<String, dynamic>,
+        )
+        .toList(growable: false);
+
+    final localNow = DateTime.now();
+    final enabledAlarms =
+        alarms
+            .where((a) => a.enabled && a.nextOccurrence(localNow) != null)
+            .toList(growable: false)
+          ..sort(
+            (a, b) => a
+                .nextOccurrence(localNow)!
+                .compareTo(b.nextOccurrence(localNow)!),
+          );
+    final nextAlarm = enabledAlarms.firstOrNull;
+
+    final accentColor = settings.themeMode == ThemeMode.dark
+        ? settings.accentPalette.darkColor
+        : settings.accentPalette.lightColor;
+    final accentHex =
+        '#${accentColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
+
+    return KairosWidgetDataSnapshot(
+      generatedAtUtc: nowUtc,
+      isDark: config.themeMode == 'dark',
+      accentColorHex: config.accentHex.isNotEmpty
+          ? config.accentHex
+          : accentHex,
+      use24HourFormat: config.use24Hour,
+      showSeconds: config.showSeconds,
+      firstDayMonday: settings.firstDayMonday,
+      nextMoments: config.demoData
+          ? KairosWidgetDataSnapshot.demo(nowUtc).nextMoments
+          : nextMoments,
+      pastMoments: pastMoments,
+      worldClockCities: const <Map<String, dynamic>>[
+        <String, dynamic>{
+          'name': 'Mumbai',
+          'offset': 330,
+          'tz': 'Asia/Kolkata',
+        },
+        <String, dynamic>{'name': 'London', 'offset': 0, 'tz': 'Europe/London'},
+        <String, dynamic>{
+          'name': 'New York',
+          'offset': -300,
+          'tz': 'America/New_York',
+        },
+        <String, dynamic>{'name': 'Tokyo', 'offset': 540, 'tz': 'Asia/Tokyo'},
+      ],
+      nextAlarm: nextAlarm != null
+          ? jsonDecode(KairosWidgetDataSnapshot.encodeAlarm(nextAlarm))
+                as Map<String, dynamic>
+          : null,
+      focusTodayCount: 0,
+      focusStreakDays: 0,
+    );
+  }
+
+  Size _sizeFor(String sizeClass) => switch (sizeClass) {
+    '2x1' => const Size(304, 152),
+    '2x2' => const Size(304, 304),
+    '4x2' => const Size(304, 152),
+    '4x4' => const Size(304, 304),
+    _ => const Size(304, 152),
+  };
 
   Future<void> syncAllWidgets({WidgetConfig? config}) async {
     if (config != null) {

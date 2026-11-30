@@ -16,6 +16,22 @@ class ClockWidgetProvider : BaseKairosWidget() {
     ): RemoteViews {
         val style = widgetData.getString("clock_style_$appWidgetId", config.timeLayout)
 
+        // Shared Flutter render path: native only displays the bitmap and handles taps.
+        val renderedKey = widgetData.getString("kairos_widget_bitmap_$appWidgetId", null)
+            ?: widgetData.getString("kairos_widget_bitmap_global", null)
+        val renderedPath = renderedKey?.let { widgetData.getString(it, null) } ?: renderedKey
+        val renderedBitmap = loadBitmapFromFile(renderedPath)
+        if (renderedBitmap != null) {
+            return try {
+                val views = RemoteViews(context.packageName, R.layout.widget_bitmap)
+                views.setImageViewBitmap(R.id.widget_bitmap, renderedBitmap)
+                views.setOnClickPendingIntent(R.id.widget_root, createDeepLinkIntent(context, "now"))
+                views
+            } catch (_: Throwable) {
+                createFallbackViews(context)
+            }
+        }
+
         val layoutId = when {
             style == "stacked" || config.timeLayout == "stacked" -> R.layout.widget_clock_stacked
             config.fontStyle.equals("serif", ignoreCase = true) -> R.layout.widget_clock_monolith_serif

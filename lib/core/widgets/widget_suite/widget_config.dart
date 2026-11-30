@@ -1,8 +1,10 @@
 import '../../../features/widgets/domain/widget_look.dart';
 
 /// Single source of truth configuration for Kairos home screen widgets.
-class WidgetConfig {
-  const WidgetConfig({
+class WidgetSpec {
+  const WidgetSpec({
+    this.type = 'clock',
+    this.sizeClass = '2x1',
     this.themeMode = 'dark',
     this.accentHex = '#E8895A',
     this.textColor = '#F4EFE8',
@@ -47,7 +49,18 @@ class WidgetConfig {
     this.showMomentNote = false,
     this.selectedMomentId,
     this.alignment = 'center',
-    this.version = 2,
+    this.padding = 12.0,
+    this.elementScale = 1.0,
+    this.fontWeight = 500,
+    this.textCase = 'none',
+    this.elementOrder = const <String>[],
+    this.visibleElements = const <String>[],
+    this.elementStyles = const <String, dynamic>{},
+    this.demoData = false,
+    this.backgroundGradientAngle = 0.0,
+    this.photoScrim = 0.35,
+    this.appWidgetId,
+    this.version = 3,
   });
 
   final String themeMode;
@@ -94,9 +107,22 @@ class WidgetConfig {
   final bool showMomentNote;
   final String? selectedMomentId;
   final String alignment;
+  final String type;
+  final String sizeClass;
+  final double padding;
+  final double elementScale;
+  final int fontWeight;
+  final String textCase;
+  final List<String> elementOrder;
+  final List<String> visibleElements;
+  final Map<String, dynamic> elementStyles;
+  final bool demoData;
+  final double backgroundGradientAngle;
+  final double photoScrim;
+  final int? appWidgetId;
   final int version;
 
-  factory WidgetConfig.fromLook(
+  factory WidgetSpec.fromLook(
     WidgetLook look, {
     double backgroundOpacity = 1.0,
     String? backgroundType,
@@ -152,7 +178,7 @@ class WidgetConfig {
       _ => 'warm_paper',
     };
 
-    return WidgetConfig(
+    return WidgetSpec(
       themeMode: look.isDark ? 'dark' : 'light',
       accentHex: colorToHex(look.accentColor),
       textColor: colorToHex(look.primaryTextColor),
@@ -201,8 +227,10 @@ class WidgetConfig {
     );
   }
 
-  factory WidgetConfig.fromJson(Map<String, dynamic> json) {
-    return WidgetConfig(
+  factory WidgetSpec.fromJson(Map<String, dynamic> json) {
+    return WidgetSpec(
+      type: json['type'] as String? ?? 'clock',
+      sizeClass: json['sizeClass'] as String? ?? '2x1',
       themeMode: json['themeMode'] as String? ?? 'dark',
       accentHex: json['accentHex'] as String? ?? '#E8895A',
       textColor: json['textColor'] as String? ?? '#F4EFE8',
@@ -247,12 +275,34 @@ class WidgetConfig {
       showMomentNote: json['showMomentNote'] as bool? ?? false,
       selectedMomentId: json['selectedMomentId'] as String?,
       alignment: json['alignment'] as String? ?? 'center',
-      version: json['version'] as int? ?? 2,
+      padding: (json['padding'] as num?)?.toDouble() ?? 12.0,
+      elementScale: (json['elementScale'] as num?)?.toDouble() ?? 1.0,
+      fontWeight: json['fontWeight'] as int? ?? 500,
+      textCase: json['textCase'] as String? ?? 'none',
+      elementOrder:
+          (json['elementOrder'] as List<dynamic>? ?? const <dynamic>[])
+              .whereType<String>()
+              .toList(growable: false),
+      visibleElements:
+          (json['visibleElements'] as List<dynamic>? ?? const <dynamic>[])
+              .whereType<String>()
+              .toList(growable: false),
+      elementStyles:
+          (json['elementStyles'] as Map?)?.cast<String, dynamic>() ??
+          const <String, dynamic>{},
+      demoData: json['demoData'] as bool? ?? false,
+      backgroundGradientAngle:
+          (json['backgroundGradientAngle'] as num?)?.toDouble() ?? 0.0,
+      photoScrim: (json['photoScrim'] as num?)?.toDouble() ?? 0.35,
+      appWidgetId: json['appWidgetId'] as int?,
+      version: json['version'] as int? ?? 3,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
+      'type': type,
+      'sizeClass': sizeClass,
       'themeMode': themeMode,
       'accentHex': accentHex,
       'textColor': textColor,
@@ -297,11 +347,22 @@ class WidgetConfig {
       'showMomentNote': showMomentNote,
       'selectedMomentId': selectedMomentId,
       'alignment': alignment,
+      'padding': padding,
+      'elementScale': elementScale,
+      'fontWeight': fontWeight,
+      'textCase': textCase,
+      'elementOrder': elementOrder,
+      'visibleElements': visibleElements,
+      'elementStyles': elementStyles,
+      'demoData': demoData,
+      'backgroundGradientAngle': backgroundGradientAngle,
+      'photoScrim': photoScrim,
+      'appWidgetId': appWidgetId,
       'version': version,
     };
   }
 
-  WidgetConfig copyWith({
+  WidgetSpec copyWith({
     String? themeMode,
     String? accentHex,
     String? textColor,
@@ -346,8 +407,21 @@ class WidgetConfig {
     bool? showMomentNote,
     String? selectedMomentId,
     String? alignment,
+    String? type,
+    String? sizeClass,
+    double? padding,
+    double? elementScale,
+    int? fontWeight,
+    String? textCase,
+    List<String>? elementOrder,
+    List<String>? visibleElements,
+    Map<String, dynamic>? elementStyles,
+    bool? demoData,
+    double? backgroundGradientAngle,
+    double? photoScrim,
+    int? appWidgetId,
   }) {
-    return WidgetConfig(
+    return WidgetSpec(
       themeMode: themeMode ?? this.themeMode,
       accentHex: accentHex ?? this.accentHex,
       textColor: textColor ?? this.textColor,
@@ -392,7 +466,24 @@ class WidgetConfig {
       showMomentNote: showMomentNote ?? this.showMomentNote,
       selectedMomentId: selectedMomentId ?? this.selectedMomentId,
       alignment: alignment ?? this.alignment,
+      type: type ?? this.type,
+      sizeClass: sizeClass ?? this.sizeClass,
+      padding: padding ?? this.padding,
+      elementScale: elementScale ?? this.elementScale,
+      fontWeight: fontWeight ?? this.fontWeight,
+      textCase: textCase ?? this.textCase,
+      elementOrder: elementOrder ?? this.elementOrder,
+      visibleElements: visibleElements ?? this.visibleElements,
+      elementStyles: elementStyles ?? this.elementStyles,
+      demoData: demoData ?? this.demoData,
+      backgroundGradientAngle:
+          backgroundGradientAngle ?? this.backgroundGradientAngle,
+      photoScrim: photoScrim ?? this.photoScrim,
+      appWidgetId: appWidgetId ?? this.appWidgetId,
       version: version,
     );
   }
 }
+
+/// Backwards-compatible alias. New code should use [WidgetSpec].
+typedef WidgetConfig = WidgetSpec;

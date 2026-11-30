@@ -35,6 +35,55 @@ class KairosWidgetDataSnapshot {
   final int focusStreakDays;
   final String activeLook;
 
+  /// Explicitly selected demo data. Never used unless the Studio "Demo data" toggle is on.
+  factory KairosWidgetDataSnapshot.demo(DateTime nowUtc) {
+    return KairosWidgetDataSnapshot(
+      generatedAtUtc: nowUtc.toUtc(),
+      isDark: true,
+      accentColorHex: '#E8895A',
+      use24HourFormat: true,
+      showSeconds: false,
+      firstDayMonday: true,
+      nextMoments: <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'demo',
+          'title': 'Demo moment',
+          'subtitle': 'Demo data',
+          'targetUtc': nowUtc
+              .toUtc()
+              .add(const Duration(days: 7))
+              .toIso8601String(),
+          'category': 'travel',
+          'direction': 'next',
+          'days': 7,
+          'hours': 0,
+          'isToday': false,
+          'isPast': false,
+          'pinned': true,
+        },
+      ],
+      pastMoments: const <Map<String, dynamic>>[],
+      worldClockCities: const <Map<String, dynamic>>[
+        <String, dynamic>{'name': 'London', 'offset': 0, 'tz': 'Europe/London'},
+        <String, dynamic>{
+          'name': 'New York',
+          'offset': -300,
+          'tz': 'America/New_York',
+        },
+        <String, dynamic>{'name': 'Tokyo', 'offset': 540, 'tz': 'Asia/Tokyo'},
+        <String, dynamic>{
+          'name': 'Mumbai',
+          'offset': 330,
+          'tz': 'Asia/Kolkata',
+        },
+      ],
+      nextAlarm: null,
+      focusTodayCount: 0,
+      focusStreakDays: 0,
+      activeLook: 'Demo',
+    );
+  }
+
   Map<String, dynamic> toJson() => <String, dynamic>{
     'generatedAtUtc': generatedAtUtc.toIso8601String(),
     'isDark': isDark,
