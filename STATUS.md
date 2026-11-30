@@ -8,8 +8,8 @@ again before you log off. Never delete a row.**
 
 - Current phase: **1 — Instruments** (Phase 0 shell and tokens mostly landed)
 - Phase window: weeks 4–10
-- Last updated: 2026-11-26 16:30 UTC by `agent-karan`
-- Active agents: none
+- Last updated: 2026-11-29 13:16 UTC by `agent-senior-flutter`
+- Active agents: `agent-senior-flutter` (P1-16)
 
 ---
 
@@ -18,6 +18,7 @@ again before you log off. Never delete a row.**
 | Agent | Task | Claimed (UTC) | Heartbeat |
 |---|---|---|---|
 | agent-karan | P1-05 | 2026-11-27 03:57 | 2026-11-27 03:57 |
+| agent-senior-flutter | P1-16 | 2026-11-29 13:16 | 2026-11-29 13:16 |
 
 A claim is live for 2 hours. Stale after 24 hours and open to takeover, per `AGENTS.md` §4.
 
@@ -80,6 +81,7 @@ instrument depth.
 | P1-13 | Focus: streaks, weekly heat map, history | — | todo | — | — |
 | P1-14 | Notification platform: channels, quiet hours, reminder ladder engine | — | todo | — | — |
 | P1-15 | Android OEM onboarding: battery whitelist guide for Xiaomi, Oppo, Vivo, Realme | — | todo | — | — |
+| P1-16 | Widget Studio pixel parity: shared WidgetSpec + KairosWidgetCanvas + real-data snapshot + native bitmap render path | agent-senior-flutter | active | 2026-11-29 13:16 | Acceptance: 1) Studio preview uses exactly KairosWidgetCanvas; 2) home-screen bitmap rendered from same widget via HomeWidget.renderFlutterWidget; 3) preview uses real app data, no hard-coded dates/samples unless Demo data; 4) no stale date / truncated Look names / clipped chips / empty preview; 5) parity test renders same spec to PNGs for 6 configs. No device/emulator in this environment; cannot claim real-home-screen adb screenshot verification. CONFLICT: acceptance 2 plus KairosWidgetCanvas requires Flutter rendering for a home-screen widget, contradicting AGENTS.md §2, D-002, and Kairos_Feature_Spec.pdf §7/§13 (native SwiftUI/WidgetKit + Jetpack Glance; Flutter writes shared data only). Stopped before building; human decision needed whether to supersede non-negotiable native-widget constraint or replace acceptance 2 with native parity. |
 
 ### Phase 2 — Moments (weeks 11–17)
 
@@ -141,8 +143,7 @@ Anything here needs a human answer. An agent that hits one of these stops and wr
 question — it does not guess.
 
 | ID | Blocks | Question | Raised by | Raised at |
-|---|---|---|---|---|
-| — | — | — | — | — |
+| B-001 | P1-16 | P1-16 acceptance 2 requires Flutter `HomeWidget.renderFlutterWidget` inside home-screen widgets plus `KairosWidgetCanvas`, but AGENTS.md §2, D-002, and Kairos_Feature_Spec.pdf §7/§13 forbid Flutter rendering in widgets and require native SwiftUI/WidgetKit + Jetpack Glance with Flutter writing shared data. Keep non-negotiable native constraint and replace acceptance 2 with native parity, or explicitly supersede it? | agent-senior-flutter | 2026-11-29 13:16 |
 
 ---
 
@@ -174,13 +175,14 @@ Newest at the bottom. One line per session, per `AGENTS.md` §4.
 2026-11-26 16:30 | agent-karan | P0-08/P1-03 | custom bottom nav + live clock + instrument grid + left-aligned empty states + world clock rows; 49 tests pass, analyze clean
 2026-11-27 04:07 | agent-karan | P1-05 | native Android AlarmManager + foreground ringing service + alarm sound selection + simplified WidgetStudioPage; 15 alarm tests pass, analyze clean, Kotlin compiles
 2026-11-29 09:27 | agent-karan | P1-05/P2 | resolved home clock local time render boundary, fixed widget launcher preview inflation, 140 tests pass, build 17 uploaded to Google Play alpha track
+2026-11-29 13:16 | agent-senior-flutter | P1-16 | stopped before implementation: P1-16 HomeWidget.renderFlutterWidget acceptance conflicts with native-only widget constraint in AGENTS.md/spec; no real device/emulator evidence; B-001 opened
 ```
 
 ---
 
 ## 7. Handoff
 
-**Next agent should pick:** `P1-03` — finish the world clock dial strip, sun arcs and time-travel slider, then `P1-05` alarm UI.
+**Next agent should pick:** after resolving `B-001`, continue `P1-16`; do not silently retain Flutter widget rendering in violation of the native-only constraint.
 **Why:** the moments engine core is in place; the five instruments are the trust layer and the alarm is still missing entirely.
 **Watch out for:** all arithmetic in UTC, local time only at render; one hero number per screen; use `KairosTheme` tokens only in new screens.
 **Open defect:** `lib/components/lib/*` predates the theme and uses hardcoded colours and sizes; P0-04 must replace it with token-only widgets before those components ship.
