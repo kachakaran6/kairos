@@ -2,10 +2,34 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/time/clock_provider.dart';
+
+// Native method channel — schedules / cancels OS alarms for timers.
+const _timerChannel = MethodChannel('app.kairos/timers');
+
+Future<void> _scheduleNative(String id, String label, DateTime endUtc) async {
+  try {
+    await _timerChannel.invokeMethod<void>('scheduleTimer', <String, dynamic>{
+      'timerId': id,
+      'label': label,
+      'endTimeEpochMs': endUtc.millisecondsSinceEpoch,
+    });
+  } catch (_) {
+    // Native not available on iOS / unit tests — Dart timer only.
+  }
+}
+
+Future<void> _cancelNative(String id) async {
+  try {
+    await _timerChannel.invokeMethod<void>('cancelTimer', <String, dynamic>{
+      'timerId': id,
+    });
+  } catch (_) {}
+}
 
 class KairosTimerItem {
   const KairosTimerItem({
@@ -102,6 +126,15 @@ class TimerListNotifier extends Notifier<List<KairosTimerItem>> {
           .toList(growable: false);
       if (list.isNotEmpty) {
         state = list;
+        // Restore OS-level finish alarms for timers still running (e.g. after reboot).
+        final nowUtc = ref.read(clockProvider).nowUtc();
+        for (final t in list) {
+          if (t.running &&
+              t.endTimeUtc != null &&
+              t.endTimeUtc!.isAfter(nowUtc)) {
+            unawaited(_scheduleNative(t.id, t.label, t.endTimeUtc!));
+          }
+        }
       }
     } catch (_) {}
   }
@@ -120,20 +153,25 @@ class TimerListNotifier extends Notifier<List<KairosTimerItem>> {
     final nowUtc = ref.read(clockProvider).nowUtc();
     final id = '${nowUtc.microsecondsSinceEpoch}-${Random().nextInt(1 << 16)}';
     final total = minutes * 60;
+    final endUtc = startNow ? nowUtc.add(Duration(seconds: total)) : null;
     final item = KairosTimerItem(
       id: id,
       label: '$minutes min Timer',
       totalSeconds: total,
       remainingSeconds: total,
-      endTimeUtc: startNow ? nowUtc.add(Duration(seconds: total)) : null,
+      endTimeUtc: endUtc,
       running: startNow,
     );
+    if (startNow && endUtc != null) {
+      unawaited(_scheduleNative(id, item.label, endUtc));
+    }
     state = <KairosTimerItem>[item, ...state];
     unawaited(_save());
   }
 
   void setDuration(String id, int minutes) {
     final total = minutes * 60;
+    unawaited(_cancelNative(id));
     state = state
         .map(
           (t) => t.id == id
@@ -157,6 +195,7 @@ class TimerListNotifier extends Notifier<List<KairosTimerItem>> {
           if (t.id != id) return t;
           if (t.running) {
             final rem = t.currentRemaining(nowUtc);
+            unawaited(_cancelNative(t.id));
             return t.copyWith(
               remainingSeconds: rem,
               running: false,
@@ -166,9 +205,11 @@ class TimerListNotifier extends Notifier<List<KairosTimerItem>> {
             final rem = t.remainingSeconds <= 0
                 ? t.totalSeconds
                 : t.remainingSeconds;
+            final endUtc = nowUtc.add(Duration(seconds: rem));
+            unawaited(_scheduleNative(t.id, t.label, endUtc));
             return t.copyWith(
               remainingSeconds: rem,
-              endTimeUtc: nowUtc.add(Duration(seconds: rem)),
+              endTimeUtc: endUtc,
               running: true,
             );
           }
@@ -183,10 +224,14 @@ class TimerListNotifier extends Notifier<List<KairosTimerItem>> {
         .map((t) {
           if (t.id != id) return t;
           final rem = t.currentRemaining(nowUtc) + 60;
+          final newEnd = t.running ? nowUtc.add(Duration(seconds: rem)) : null;
+          if (t.running && newEnd != null) {
+            unawaited(_scheduleNative(t.id, t.label, newEnd));
+          }
           return t.copyWith(
             totalSeconds: t.totalSeconds + 60,
             remainingSeconds: rem,
-            endTimeUtc: t.running ? nowUtc.add(Duration(seconds: rem)) : null,
+            endTimeUtc: newEnd,
           );
         })
         .toList(growable: false);
@@ -195,26 +240,28 @@ class TimerListNotifier extends Notifier<List<KairosTimerItem>> {
 
   void reset(String id) {
     state = state
-        .map(
-          (t) => t.id == id
-              ? t.copyWith(
-                  remainingSeconds: t.totalSeconds,
-                  running: false,
-                  clearEndTime: true,
-                )
-              : t,
-        )
+        .map((t) {
+          if (t.id != id) return t;
+          unawaited(_cancelNative(t.id));
+          return t.copyWith(
+            remainingSeconds: t.totalSeconds,
+            running: false,
+            clearEndTime: true,
+          );
+        })
         .toList(growable: false);
     unawaited(_save());
   }
 
   void remove(String id) {
     if (state.length <= 1) return;
+    unawaited(_cancelNative(id));
     state = state.where((t) => t.id != id).toList(growable: false);
     unawaited(_save());
   }
 
   void markFinished(String id) {
+    unawaited(_cancelNative(id));
     state = state
         .map(
           (t) => t.id == id

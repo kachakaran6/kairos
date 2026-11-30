@@ -15,6 +15,8 @@ import '../../../core/widgets/kairos_chips.dart';
 import '../../../core/widgets/kairos_scaffold.dart';
 import 'timer_controller.dart';
 
+const _timerChannel = MethodChannel('app.kairos/timers');
+
 /// Multi-timer countdown with background UTC persistence, presets, +1 min,
 /// tactile DepthButtons, and circular progress ring.
 class TimerPage extends ConsumerStatefulWidget {
@@ -198,6 +200,33 @@ class _TimerPageState extends ConsumerState<TimerPage> {
                 ref.read(timerListProvider.notifier).toggle(primary.id),
             label: primary.running ? 'Pause' : 'Start',
             variant: DepthButtonVariant.primary,
+          ),
+          const SizedBox(height: Space.sm),
+          // 10-second test button — fires a real OS notification in 10 s
+          DepthButton(
+            onPressed: () {
+              final nowUtc = ref.read(clockProvider).nowUtc();
+              final endUtc = nowUtc.add(const Duration(seconds: 10));
+              unawaited(
+                _timerChannel
+                    .invokeMethod<void>('scheduleTimer', <String, dynamic>{
+                      'timerId': 'test-10s',
+                      'label': 'Test Timer (10 s)',
+                      'endTimeEpochMs': endUtc.millisecondsSinceEpoch,
+                    }),
+              );
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    '⏱ Test: notification fires in 10 seconds — '
+                    'background the app now to verify.',
+                  ),
+                  duration: Duration(seconds: 5),
+                ),
+              );
+            },
+            label: 'Test (10 s)',
+            variant: DepthButtonVariant.secondary,
           ),
           if (timers.length > 1) ...<Widget>[
             const SizedBox(height: Space.xl),
