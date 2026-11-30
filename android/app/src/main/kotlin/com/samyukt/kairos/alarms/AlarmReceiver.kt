@@ -43,6 +43,10 @@ class AlarmReceiver : BroadcastReceiver() {
                             AlarmScheduler.EXTRA_DISMISSAL,
                             intent.getStringExtra(AlarmScheduler.EXTRA_DISMISSAL) ?: "tap"
                         )
+                        putExtra(
+                            AlarmScheduler.EXTRA_VIBRATE,
+                            intent.getBooleanExtra(AlarmScheduler.EXTRA_VIBRATE, true)
+                        )
                         putExtra(AlarmRingingService.EXTRA_LAUNCH_UI, true)
                     }
                     ContextCompat.startForegroundService(context, serviceIntent)

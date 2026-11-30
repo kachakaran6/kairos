@@ -17,6 +17,9 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
@@ -133,6 +136,11 @@ class AlarmBridge(private val activity: Activity) : MethodChannel.MethodCallHand
 
             "stopPreview" -> {
                 stopPreview()
+                result.success(null)
+            }
+
+            "testVibration" -> {
+                testVibration()
                 result.success(null)
             }
 
@@ -328,6 +336,35 @@ class AlarmBridge(private val activity: Activity) : MethodChannel.MethodCallHand
         try { previewPlayer?.stop() } catch (_: Exception) {}
         try { previewPlayer?.release() } catch (_: Exception) {}
         previewPlayer = null
+    }
+
+    private fun testVibration() {
+        val pattern = longArrayOf(0, 700, 500, 700, 500, 700, 500)
+        val vib: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+        try { vib.cancel() } catch (_: Exception) {}
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val effect = VibrationEffect.createWaveform(pattern, -1)
+            val attrs = android.os.VibrationAttributes.Builder()
+                .setUsage(android.os.VibrationAttributes.USAGE_ALARM)
+                .build()
+            vib.vibrate(effect, attrs)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val effect = VibrationEffect.createWaveform(pattern, -1)
+            val audioAttrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            @Suppress("DEPRECATION")
+            vib.vibrate(effect, audioAttrs)
+        } else {
+            @Suppress("DEPRECATION")
+            vib.vibrate(pattern, -1)
+        }
     }
 
     companion object {

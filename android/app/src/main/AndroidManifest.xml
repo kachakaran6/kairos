@@ -164,6 +164,20 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- Timer Finish Receiver (AlarmManager fires this when a timer expires) -->
+        <receiver
+            android:name=".timers.TimerReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.samyukt.kairos.TIMER_FINISHED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Timer Stop action from notification -->
+        <receiver
+            android:name=".timers.TimerStopReceiver"
+            android:exported="false" />
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

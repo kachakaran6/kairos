@@ -33,6 +33,7 @@ abstract interface class AlarmPlatformService {
   Future<AlarmSound?> pickCustomSound();
   Future<void> previewSound(String soundId);
   Future<void> stopPreview();
+  Future<void> testVibration();
   Future<void> startRinging({
     required String alarmId,
     required String label,
@@ -180,6 +181,13 @@ class MethodChannelAlarmPlatformService implements AlarmPlatformService {
   Future<void> stopPreview() async {
     try {
       await _channel.invokeMethod<void>('stopPreview');
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> testVibration() async {
+    try {
+      await _channel.invokeMethod<void>('testVibration');
     } catch (_) {}
   }
 

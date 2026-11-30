@@ -7,6 +7,7 @@ import android.view.WindowManager
 import com.samyukt.kairos.alarms.AlarmBridge
 import com.samyukt.kairos.alarms.AlarmRingingService
 import com.samyukt.kairos.ecosystem.PlayEcosystemManager
+import com.samyukt.kairos.timers.TimerBridge
 import com.samyukt.kairos.widgets.KairosWidgetTicker
 import com.samyukt.kairos.widgets.WidgetOemManager
 import io.flutter.embedding.android.FlutterActivity
@@ -17,6 +18,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var playEcosystemManager: PlayEcosystemManager
     private lateinit var widgetOemManager: WidgetOemManager
     private lateinit var alarmBridge: AlarmBridge
+    private lateinit var timerBridge: TimerBridge
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,6 +63,9 @@ class MainActivity : FlutterActivity() {
 
         alarmBridge = AlarmBridge(this)
         alarmBridge.register(flutterEngine.dartExecutor.binaryMessenger)
+
+        timerBridge = TimerBridge(applicationContext)
+        timerBridge.register(flutterEngine.dartExecutor.binaryMessenger)
 
         KairosWidgetTicker.start(applicationContext)
     }

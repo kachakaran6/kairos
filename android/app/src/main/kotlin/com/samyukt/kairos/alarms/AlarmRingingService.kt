@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -122,7 +123,8 @@ class AlarmRingingService : Service() {
                 ).apply {
                     description = "Kairos exact alarm notifications"
                     setSound(null, null)
-                    enableVibration(false)
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 700, 500, 700, 500)
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                     setBypassDnd(true)
                 }
@@ -181,6 +183,7 @@ class AlarmRingingService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
+            .setVibrate(longArrayOf(0, 700, 500, 700, 500))
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .setContentIntent(fullScreenPendingIntent)
             .addAction(0, "Dismiss", dismissIntent)
@@ -242,8 +245,8 @@ class AlarmRingingService : Service() {
     }
 
     private fun startVibration() {
-        val pattern = longArrayOf(0, 600, 400)
-        val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val pattern = longArrayOf(0, 700, 300, 700, 300, 700, 300)
+        val vib: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
             vm.defaultVibrator
         } else {
@@ -251,8 +254,21 @@ class AlarmRingingService : Service() {
             getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
         vibrator = vib
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vib.vibrate(VibrationEffect.createWaveform(pattern, 0))
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // API 33+: VibrationAttributes.USAGE_ALARM bypasses silent/DND on Xiaomi & Samsung
+            val effect = VibrationEffect.createWaveform(pattern, 0) // repeat from index 0
+            val attrs = VibrationAttributes.Builder()
+                .setUsage(VibrationAttributes.USAGE_ALARM)
+                .build()
+            vib.vibrate(effect, attrs)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val effect = VibrationEffect.createWaveform(pattern, 0)
+            val audioAttrs = android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            vib.vibrate(effect, audioAttrs)
         } else {
             @Suppress("DEPRECATION")
             vib.vibrate(pattern, 0)

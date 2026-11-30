@@ -65,7 +65,7 @@ class _AlarmRingPageState extends ConsumerState<AlarmRingPage>
   void initState() {
     super.initState();
     _platform = ref.read(alarmPlatformServiceProvider);
-    HapticFeedback.heavyImpact();
+    // Native foreground service owns sound + alarm-usage vibration. No double vibration.
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 3),
@@ -154,124 +154,116 @@ class _AlarmRingPageState extends ConsumerState<AlarmRingPage>
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: <Widget>[
-                              const Kairos3DIcon(
-                                name: KairosIconName.alarm,
-                                size: 22,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        const Kairos3DIcon(
+                          name: KairosIconName.alarm,
+                          size: 22,
+                        ),
+                        const SizedBox(width: Space.xs),
+                        Text(
+                          'ALARM RINGING',
+                          style: kairos.typeScale.label.copyWith(
+                            color: colours.accent,
+                            letterSpacing: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: Space.md),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              widget.timeLabel,
+                              style: kairos.typeScale.display.copyWith(
+                                fontSize: _inChallenge ? 52 : 76,
+                                fontWeight: FontWeight.w300,
+                                color: colours.textPrimary,
+                                fontFeatures: const <FontFeature>[
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
-                              const SizedBox(width: Space.xs),
-                              Text(
-                                'ALARM RINGING',
-                                style: kairos.typeScale.label.copyWith(
+                            ),
+                          ),
+                          const SizedBox(height: Space.xs),
+                          Text(
+                            widget.label,
+                            textAlign: TextAlign.center,
+                            style: kairos.typeScale.serifTitle.copyWith(
+                              color: colours.textPrimary,
+                              fontSize: _inChallenge ? 20 : 26,
+                            ),
+                          ),
+                          if (widget.volumeRampMinutes > 0) ...<Widget>[
+                            const SizedBox(height: Space.sm),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colours.accent.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(
+                                  RadiusTokens.pill,
+                                ),
+                              ),
+                              child: Text(
+                                'Volume ramping over ${widget.volumeRampMinutes}m',
+                                style: kairos.typeScale.caption.copyWith(
                                   color: colours.accent,
-                                  letterSpacing: 1.5,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                            ],
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: Space.md,
                             ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    widget.timeLabel,
-                                    style: kairos.typeScale.display.copyWith(
-                                      fontSize: _inChallenge ? 52 : 76,
-                                      fontWeight: FontWeight.w300,
-                                      color: colours.textPrimary,
-                                      fontFeatures: const <FontFeature>[
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: Space.xs),
-                                Text(
-                                  widget.label,
-                                  textAlign: TextAlign.center,
-                                  style: kairos.typeScale.serifTitle.copyWith(
-                                    color: colours.textPrimary,
-                                    fontSize: _inChallenge ? 20 : 26,
-                                  ),
-                                ),
-                                if (widget.volumeRampMinutes > 0) ...<Widget>[
-                                  const SizedBox(height: Space.sm),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: colours.accent.withValues(
-                                        alpha: 0.14,
-                                      ),
-                                      borderRadius: BorderRadius.circular(
-                                        RadiusTokens.pill,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      'Volume ramping over ${widget.volumeRampMinutes}m',
-                                      style: kairos.typeScale.caption.copyWith(
-                                        color: colours.accent,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          if (_inChallenge &&
-                              widget.dismissal == AlarmDismissal.math)
-                            _MathChallengePanel(
-                              difficulty: widget.mathDifficulty,
-                              onSolved: () => _finish(AlarmRingResult.dismiss),
-                            )
-                          else if (_inChallenge &&
-                              widget.dismissal == AlarmDismissal.shake)
-                            _ShakeChallengePanel(
-                              sensitivity: widget.shakeSensitivity,
-                              shakeStream: _platform.shakeMagnitudeStream(),
-                              onCompleted: () =>
-                                  _finish(AlarmRingResult.dismiss),
-                            )
-                          else
-                            Column(
-                              children: <Widget>[
-                                _SlideToDismiss(
-                                  label: widget.dismissal == AlarmDismissal.tap
-                                      ? 'Slide to dismiss'
-                                      : 'Slide for challenge',
-                                  onDismissed: _onSlideDismissed,
-                                ),
-                                if (widget.canSnooze) ...<Widget>[
-                                  const SizedBox(height: Space.md),
-                                  DepthButton(
-                                    onPressed: () =>
-                                        _finish(AlarmRingResult.snooze),
-                                    label:
-                                        'Snooze ${widget.snoozeMinutes} minutes',
-                                    icon: const Kairos3DIcon(
-                                      name: KairosIconName.moon,
-                                      size: 20,
-                                    ),
-                                    variant: DepthButtonVariant.secondary,
-                                  ),
-                                ],
-                                const SizedBox(height: Space.md),
-                              ],
-                            ),
+                          ],
                         ],
                       ),
                     ),
-                  ),
+                    if (_inChallenge && widget.dismissal == AlarmDismissal.math)
+                      _MathChallengePanel(
+                        difficulty: widget.mathDifficulty,
+                        onSolved: () => _finish(AlarmRingResult.dismiss),
+                      )
+                    else if (_inChallenge &&
+                        widget.dismissal == AlarmDismissal.shake)
+                      _ShakeChallengePanel(
+                        sensitivity: widget.shakeSensitivity,
+                        shakeStream: _platform.shakeMagnitudeStream(),
+                        onCompleted: () => _finish(AlarmRingResult.dismiss),
+                      )
+                    else
+                      Column(
+                        children: <Widget>[
+                          _SlideToDismiss(
+                            label: widget.dismissal == AlarmDismissal.tap
+                                ? 'Slide to dismiss'
+                                : 'Slide for challenge',
+                            onDismissed: _onSlideDismissed,
+                          ),
+                          if (widget.canSnooze) ...<Widget>[
+                            const SizedBox(height: Space.md),
+                            DepthButton(
+                              onPressed: () => _finish(AlarmRingResult.snooze),
+                              label: 'Snooze ${widget.snoozeMinutes} minutes',
+                              icon: const Kairos3DIcon(
+                                name: KairosIconName.moon,
+                                size: 20,
+                              ),
+                              variant: DepthButtonVariant.secondary,
+                            ),
+                          ],
+                          const SizedBox(height: Space.md),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),

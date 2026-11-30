@@ -40,6 +40,9 @@ class _FakeAlarmPlatformService implements AlarmPlatformService {
   Future<void> stopPreview() async {}
 
   @override
+  Future<void> testVibration() async {}
+
+  @override
   Future<void> startRinging({
     required String alarmId,
     required String label,

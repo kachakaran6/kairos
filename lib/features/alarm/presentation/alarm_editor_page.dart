@@ -551,6 +551,13 @@ class _AlarmEditorPageState extends ConsumerState<AlarmEditorPage> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: Space.sm),
+                      DepthButton(
+                        onPressed: () => _platform.testVibration(),
+                        label: 'Test vibration',
+                        variant: DepthButtonVariant.secondary,
+                        height: 44,
+                      ),
                     ],
                   ),
                 ),
