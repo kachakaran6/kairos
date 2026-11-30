@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/design/palette_tokens.dart';
 
+enum SecondsStyle { rollingDigits, smoothSweep, hidden }
+
 enum AccentPalette {
   terracotta(
     'Terracotta',
@@ -42,6 +44,7 @@ class UserSettings {
     this.accentPalette = AccentPalette.terracotta,
     this.use24HourFormat = true,
     this.showSeconds = true,
+    this.secondsStyle = SecondsStyle.rollingDigits,
     this.firstDayMonday = true,
     this.reduceMotion = false,
     this.highContrast = false,
@@ -54,6 +57,7 @@ class UserSettings {
   final AccentPalette accentPalette;
   final bool use24HourFormat;
   final bool showSeconds;
+  final SecondsStyle secondsStyle;
   final bool firstDayMonday;
   final bool reduceMotion;
   final bool highContrast;
@@ -66,6 +70,7 @@ class UserSettings {
     AccentPalette? accentPalette,
     bool? use24HourFormat,
     bool? showSeconds,
+    SecondsStyle? secondsStyle,
     bool? firstDayMonday,
     bool? reduceMotion,
     bool? highContrast,
@@ -78,6 +83,7 @@ class UserSettings {
       accentPalette: accentPalette ?? this.accentPalette,
       use24HourFormat: use24HourFormat ?? this.use24HourFormat,
       showSeconds: showSeconds ?? this.showSeconds,
+      secondsStyle: secondsStyle ?? this.secondsStyle,
       firstDayMonday: firstDayMonday ?? this.firstDayMonday,
       reduceMotion: reduceMotion ?? this.reduceMotion,
       highContrast: highContrast ?? this.highContrast,

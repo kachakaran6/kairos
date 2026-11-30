@@ -192,6 +192,22 @@ class SettingsPage extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: Space.lg,
+                    vertical: Space.sm,
+                  ),
+                  child: KairosSegmentedControl<SecondsStyle>(
+                    items: const <SecondsStyle, String>{
+                      SecondsStyle.rollingDigits: 'Rolling digits',
+                      SecondsStyle.smoothSweep: 'Smooth sweep',
+                      SecondsStyle.hidden: 'Hidden',
+                    },
+                    selected: settings.secondsStyle,
+                    onChanged: (style) => controller.setSecondsStyle(style),
+                  ),
+                ),
+                Divider(color: colours.border, height: 1, indent: 56),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.lg,
                     vertical: Space.md,
                   ),
                   child: Row(
