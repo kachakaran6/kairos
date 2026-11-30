@@ -357,25 +357,35 @@ class WorldClockGlobe3DWidgetState extends State<WorldClockGlobe3DWidget>
                 },
                 child: RepaintBoundary(
                   key: _repaintBoundaryKey,
-                  child: CustomPaint(
-                    painter: _GlobeRenderDelegator(
-                      shader: _shader,
-                      landMask: _landMaskImage,
-                      dayMap: _dayImage,
-                      nightMap: _nightImage,
-                      useShader: _shader != null && !_shaderFailed && !_isTest,
-                      style: widget.globeStyle,
-                      lonRotation: _controller.lonRotation,
-                      latTilt: _controller.latTilt,
-                      zoomScale: _controller.zoomScale,
-                      sunSphere: sunVector,
-                      accentColor: colours.accent,
-                      sphereBgColor: colours.background,
-                      isDark: isDark,
-                      timeSec: _elapsedTime,
-                      starParallax: _controller.starParallax,
-                      selectedCity: selectedCityPoint,
-                      cardHeight: cardHeight,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    transitionBuilder: (child, anim) =>
+                        FadeTransition(opacity: anim, child: child),
+                    child: SizedBox.expand(
+                      child: CustomPaint(
+                        key: ValueKey<GlobeStyleType>(widget.globeStyle),
+                        painter: _GlobeRenderDelegator(
+                          shader: _shader,
+                          landMask: _landMaskImage,
+                          dayMap: _dayImage,
+                          nightMap: _nightImage,
+                          useShader:
+                              _shader != null && !_shaderFailed && !_isTest,
+                          style: widget.globeStyle,
+                          lonRotation: _controller.lonRotation,
+                          latTilt: _controller.latTilt,
+                          zoomScale: _controller.zoomScale,
+                          sunSphere: sunVector,
+                          accentColor: colours.accent,
+                          sphereBgColor: colours.background,
+                          isDark: isDark,
+                          timeSec: _elapsedTime,
+                          starParallax: _controller.starParallax,
+                          selectedCity: selectedCityPoint,
+                          cardHeight: cardHeight,
+                          globeScaleRatio: widget.config.globeScaleRatio,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -390,38 +400,8 @@ class WorldClockGlobe3DWidgetState extends State<WorldClockGlobe3DWidget>
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Segmented Style Switcher
-                  Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: colours.surfaceElevated.withValues(alpha: 0.88),
-                      borderRadius: BorderRadius.circular(RadiusTokens.pill),
-                      border: Border.all(color: colours.border),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _buildStyleSegment(
-                          'Atlas',
-                          GlobeStyleType.atlas,
-                          LucideIcons.disc,
-                          colours,
-                        ),
-                        _buildStyleSegment(
-                          'Earth',
-                          GlobeStyleType.earth,
-                          LucideIcons.globe,
-                          colours,
-                        ),
-                        _buildStyleSegment(
-                          'Ink',
-                          GlobeStyleType.ink,
-                          LucideIcons.feather,
-                          colours,
-                        ),
-                      ],
-                    ),
-                  ),
+                  // Compact glass pill: three tiny icons, sliding indicator.
+                  _buildStylePill(colours),
 
                   // Sun Offset Interactive Pill
                   GestureDetector(
@@ -545,45 +525,15 @@ class WorldClockGlobe3DWidgetState extends State<WorldClockGlobe3DWidget>
     );
   }
 
-  Widget _buildStyleSegment(
-    String label,
-    GlobeStyleType style,
-    IconData icon,
-    dynamic colours,
-  ) {
-    final isSelected = widget.globeStyle == style;
-    return GestureDetector(
-      onTap: () {
+  Widget _buildStylePill(dynamic colours) {
+    // Implemented below in _GlobeStylePill; kept as thin wrapper.
+    return _GlobeStylePill(
+      colours: colours,
+      selected: widget.globeStyle,
+      onSelected: (style) {
         HapticFeedback.selectionClick();
         widget.onGlobeStyleChanged?.call(style);
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: isSelected ? colours.accent : Colors.transparent,
-          borderRadius: BorderRadius.circular(RadiusTokens.pill),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 11,
-              color: isSelected ? colours.onAccent : colours.textSecondary,
-            ),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? colours.onAccent : colours.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -635,6 +585,169 @@ class WorldClockGlobe3DWidgetState extends State<WorldClockGlobe3DWidget>
   }
 }
 
+class _GlobeStylePill extends StatefulWidget {
+  const _GlobeStylePill({
+    required this.colours,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final dynamic colours;
+  final GlobeStyleType selected;
+  final ValueChanged<GlobeStyleType> onSelected;
+
+  @override
+  State<_GlobeStylePill> createState() => _GlobeStylePillState();
+}
+
+class _GlobeStylePillState extends State<_GlobeStylePill> {
+  static const String _styleKey = 'kairos_globe_style';
+  static const List<GlobeStyleType> _styles = GlobeStyleType.values;
+  static const List<String> _labels = <String>['Atlas', 'Earth', 'Ink'];
+  static const List<IconData> _icons = <IconData>[
+    LucideIcons.disc,
+    LucideIcons.globe,
+    LucideIcons.penLine,
+  ];
+
+  Timer? _fadeTimer;
+  double _opacity = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSaved();
+    _resetFade();
+  }
+
+  Future<void> _loadSaved() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_styleKey);
+      if (saved != null && mounted) {
+        final style = GlobeStyleType.values.firstWhere(
+          (s) => s.name == saved,
+          orElse: () => widget.selected,
+        );
+        if (style != widget.selected) widget.onSelected(style);
+      }
+    } catch (_) {}
+  }
+
+  void _resetFade() {
+    _fadeTimer?.cancel();
+    if (mounted && _opacity != 1.0) setState(() => _opacity = 1.0);
+    _fadeTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _opacity = 0.4);
+    });
+  }
+
+  void _select(GlobeStyleType style) {
+    HapticFeedback.selectionClick();
+    widget.onSelected(style);
+    _persist(style);
+    _resetFade();
+  }
+
+  Future<void> _persist(GlobeStyleType style) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_styleKey, style.name);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _fadeTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedIndex = _styles
+        .indexOf(widget.selected)
+        .clamp(0, _styles.length - 1);
+    return AnimatedOpacity(
+      opacity: _opacity,
+      duration: const Duration(milliseconds: 300),
+      child: GestureDetector(
+        onTapDown: (_) => _resetFade(),
+        onLongPress: () => _resetFade(),
+        child: SizedBox(
+          width: 96,
+          height: 32,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(RadiusTokens.pill),
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: widget.colours.surfaceElevated.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(RadiusTokens.pill),
+                  border: Border.all(
+                    color: widget.colours.border.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Stack(
+                  children: <Widget>[
+                    AnimatedPositioned(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeOutCubic,
+                      left: 4 + selectedIndex * 28.0,
+                      top: 4,
+                      width: 24,
+                      height: 24,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: widget.colours.accent.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(
+                            RadiusTokens.pill,
+                          ),
+                          border: Border.all(
+                            color: widget.colours.accent.withValues(
+                              alpha: 0.45,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: List<Widget>.generate(_styles.length, (i) {
+                        final style = _styles[i];
+                        final selected = widget.selected == style;
+                        return Tooltip(
+                          message: _labels[i],
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _select(style),
+                            child: SizedBox(
+                              width: 28,
+                              height: 32,
+                              child: Icon(
+                                _icons[i],
+                                size: 14,
+                                color: selected
+                                    ? widget.colours.accent
+                                    : widget.colours.textSecondary,
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Dispatches rendering between the GLSL fragment shader and the CustomPainter fallback.
 class _GlobeRenderDelegator extends CustomPainter {
   const _GlobeRenderDelegator({
@@ -655,6 +768,7 @@ class _GlobeRenderDelegator extends CustomPainter {
     required this.starParallax,
     required this.selectedCity,
     required this.cardHeight,
+    required this.globeScaleRatio,
   });
 
   final ui.FragmentShader? shader;
@@ -674,12 +788,13 @@ class _GlobeRenderDelegator extends CustomPainter {
   final Offset starParallax;
   final GlobeCityPoint? selectedCity;
   final double cardHeight;
+  final double globeScaleRatio;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2.0, size.height / 2.0 - 4.0);
-    // Globe diameter is ~74% of card height (radius = cardHeight * 0.37)
-    final radius = (cardHeight * 0.37) * zoomScale;
+    // Globe diameter is ~78% of card height; controls are reserved outside.
+    final radius = (cardHeight * (globeScaleRatio / 2)) * zoomScale;
 
     if (useShader && shader != null && landMask != null) {
       // 1. Ray-cast GLSL fragment shader on canvas
@@ -736,6 +851,7 @@ class _GlobeRenderDelegator extends CustomPainter {
         timeSec: timeSec,
         starParallax: starParallax,
         selectedCity: selectedCity,
+        globeScaleRatio: globeScaleRatio,
       );
 
       // Render pins and arcs
@@ -790,6 +906,7 @@ class _GlobeRenderDelegator extends CustomPainter {
         timeSec: timeSec,
         starParallax: starParallax,
         selectedCity: selectedCity,
+        globeScaleRatio: globeScaleRatio,
       );
       fallback.paint(canvas, size);
     }

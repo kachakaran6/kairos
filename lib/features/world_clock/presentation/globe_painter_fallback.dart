@@ -24,6 +24,7 @@ class GlobePainterFallback extends CustomPainter {
     required this.timeSec,
     required this.starParallax,
     this.selectedCity,
+    this.globeScaleRatio = 0.78,
     this.homeCity = const GlobeCityPoint(
       name: 'Mumbai',
       latitude: 19.0760,
@@ -42,6 +43,7 @@ class GlobePainterFallback extends CustomPainter {
   final double timeSec;
   final Offset starParallax;
   final GlobeCityPoint? selectedCity;
+  final double globeScaleRatio;
   final GlobeCityPoint homeCity;
 
   // Cached Fibonacci sphere points
@@ -96,7 +98,7 @@ class GlobePainterFallback extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2.0, size.height / 2.0);
-    final radius = (size.height * 0.37) * zoomScale;
+    final radius = (size.height * (globeScaleRatio / 2)) * zoomScale;
 
     // 1. Draw subtle twinkling starfield (Dark mode only)
     if (isDark) {

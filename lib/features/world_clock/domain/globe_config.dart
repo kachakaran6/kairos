@@ -17,7 +17,8 @@ class GlobeConfig {
     this.autoOrientToSun = false,
     this.enableParallaxStars = true,
     this.cardHeight = 340.0,
-    this.globeScaleRatio = 0.74, // 74% of card height
+    this.globeScaleRatio =
+        0.78, // ~78% of card height; no overlap with controls
   });
 
   final GlobeStyleType style;
