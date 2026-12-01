@@ -264,6 +264,13 @@ class _FocusLockSectionState extends ConsumerState<FocusLockSection>
                     );
                   }).toList(),
                 ),
+                const SizedBox(height: Space.xs),
+                Text(
+                  'Note: WhatsApp must show sender names in notifications (hidden-sender / locked-chat previews are muted).',
+                  style: kairos.typeScale.caption.copyWith(
+                    color: colours.textSecondary,
+                  ),
+                ),
               ],
               const SizedBox(height: Space.md),
               SwitchListTile(
