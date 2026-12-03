@@ -100,9 +100,9 @@ class _MomentEditorPageState extends ConsumerState<MomentEditorPage> {
     _category = moment?.category ?? MomentCategory.custom;
     _countingMode = moment?.countingMode ?? CountingMode.days;
     final scaleIndex = _scaleModes.indexOf(_countingMode);
-    _scaleIndex = scaleIndex >= 0 ? scaleIndex : _scaleModes.indexOf(
-      CountingMode.days,
-    );
+    _scaleIndex = scaleIndex >= 0
+        ? scaleIndex
+        : _scaleModes.indexOf(CountingMode.days);
     _recurrence = moment?.recurrence ?? MomentRecurrence.once;
     _reminders = Set<int>.of(
       moment?.reminderMinutesBefore ?? const <int>{0, 1440},
@@ -760,20 +760,21 @@ class _MomentEditorPageState extends ConsumerState<MomentEditorPage> {
                 Wrap(
                   spacing: Space.sm,
                   runSpacing: Space.sm,
-                  children: const <(CountingMode, String)>[
-                    (CountingMode.weekdays, 'WEEKDAYS'),
-                    (CountingMode.continuous, 'CONTINUOUS'),
-                    (CountingMode.percent, 'PERCENT'),
-                    (CountingMode.xOfY, 'X OF Y'),
-                  ].map((entry) {
-                    final (mode, label) = entry;
-                    return KairosChoiceChip(
-                      label: label,
-                      selected: _countingMode == mode,
-                      onSelected: (_) =>
-                          setState(() => _countingMode = mode),
-                    );
-                  }).toList(),
+                  children:
+                      const <(CountingMode, String)>[
+                        (CountingMode.weekdays, 'WEEKDAYS'),
+                        (CountingMode.continuous, 'CONTINUOUS'),
+                        (CountingMode.percent, 'PERCENT'),
+                        (CountingMode.xOfY, 'X OF Y'),
+                      ].map((entry) {
+                        final (mode, label) = entry;
+                        return KairosChoiceChip(
+                          label: label,
+                          selected: _countingMode == mode,
+                          onSelected: (_) =>
+                              setState(() => _countingMode = mode),
+                        );
+                      }).toList(),
                 ),
                 if (_countingMode == CountingMode.xOfY) ...[
                   const SizedBox(height: Space.md),
@@ -847,7 +848,7 @@ class _MomentEditorPageState extends ConsumerState<MomentEditorPage> {
 
           // Sticky Save Button in Thumb Zone
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: Space.md),
+            padding: const EdgeInsets.only(top: Space.sm, bottom: Space.xs),
             child: PillButton(
               onPressed: _saving ? null : _save,
               label: _editing ? 'Save Changes' : 'Create Moment',

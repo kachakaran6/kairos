@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -7,14 +9,12 @@ import '../../core/design/radius_tokens.dart';
 import '../../core/design/spacing_tokens.dart';
 import '../../core/theme/theme_extension.dart';
 import '../../core/time/clock_provider.dart';
-import '../../core/time/clock_ticker.dart';
 import '../../core/widgets/depth/depth_button.dart';
 import '../../core/widgets/depth/depth_switch.dart';
 import '../../core/widgets/depth/glass_panel.dart';
 import '../../core/widgets/depth/raised_card.dart';
 import '../../core/widgets/glass/atmospheric_background.dart';
 import '../../core/widgets/kairos_3d_icon.dart';
-import '../../core/widgets/rolling_digit.dart';
 import '../../features/alarm/domain/alarm.dart';
 import '../../features/alarm/presentation/alarm_controller.dart';
 import '../../features/alarm/presentation/alarm_editor_page.dart';
@@ -28,7 +28,6 @@ import '../../features/moments/presentation/moment_controller.dart';
 import '../../features/moments/presentation/moment_detail_page.dart';
 import '../../features/moments/presentation/moment_editor_page.dart';
 import '../../features/moments/presentation/moments_page.dart';
-import '../../features/settings/domain/user_settings.dart';
 import '../../features/settings/presentation/settings_controller.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../../features/stopwatch/presentation/stopwatch_controller.dart';
@@ -91,35 +90,26 @@ class _NowPage extends ConsumerStatefulWidget {
   ConsumerState<_NowPage> createState() => _NowPageState();
 }
 
-class _NowPageState extends ConsumerState<_NowPage>
-    with WidgetsBindingObserver {
-  late final KairosClockTicker _ticker;
+class _NowPageState extends ConsumerState<_NowPage> {
+  late DateTime _nowUtc;
+  Timer? _ticker;
   int _coachStep = 0;
   bool _coachDismissed = false;
-
-  DateTime get _nowUtc => _ticker.value;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _ticker = KairosClockTicker(ref.read(clockProvider))..start();
+    _nowUtc = ref.read(clockProvider).nowUtc();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _nowUtc = ref.read(clockProvider).nowUtc());
+    });
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _ticker.dispose();
+    _ticker?.cancel();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _ticker.start();
-    } else {
-      _ticker.stop(); // pause ticker in background / not visible
-    }
   }
 
   String _greetingFor(int hour) {
@@ -206,7 +196,7 @@ class _NowPageState extends ConsumerState<_NowPage>
                           ),
                         ),
                         const SizedBox(height: 4),
-                        _LiveClockBlock(ticker: _ticker),
+                        _LiveClockBlock(nowUtc: _nowUtc),
                       ],
                     ),
                   ),
@@ -335,23 +325,7 @@ class _NowPageState extends ConsumerState<_NowPage>
 }
 
 class _LiveClockBlock extends ConsumerWidget {
-  const _LiveClockBlock({required this.ticker});
-
-  final KairosClockTicker ticker;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return RepaintBoundary(
-      child: ValueListenableBuilder<DateTime>(
-        valueListenable: ticker,
-        builder: (context, nowUtc, _) => _LiveClockBlockContent(nowUtc: nowUtc),
-      ),
-    );
-  }
-}
-
-class _LiveClockBlockContent extends ConsumerWidget {
-  const _LiveClockBlockContent({required this.nowUtc});
+  const _LiveClockBlock({required this.nowUtc});
 
   final DateTime nowUtc;
 
@@ -378,10 +352,8 @@ class _LiveClockBlockContent extends ConsumerWidget {
       periodStr = local.hour >= 12 ? ' PM' : ' AM';
     }
     final minuteStr = local.minute.toString().padLeft(2, '0');
+    final time = '$hourStr:$minuteStr';
     final seconds = local.second.toString().padLeft(2, '0');
-    final secondsStyle = settings.secondsStyle;
-    final secondsVisible =
-        settings.showSeconds && secondsStyle != SecondsStyle.hidden;
 
     const months = <String>[
       'January',
@@ -416,33 +388,11 @@ class _LiveClockBlockContent extends ConsumerWidget {
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: <Widget>[
-              RollingDigit(
-                digit: hourStr,
-                reduceMotion: reduceMotion,
-                style: kairos.typeScale.display.copyWith(
-                  fontSize: 68,
-                  height: 1.0,
-                  fontWeight: FontWeight.w200,
-                  color: colours.textPrimary,
-                  fontFeatures: const <FontFeature>[
-                    FontFeature.tabularFigures(),
-                  ],
-                ),
-              ),
               Text(
-                ':',
-                style: kairos.typeScale.display.copyWith(
-                  fontSize: 68,
-                  height: 1.0,
-                  fontWeight: FontWeight.w200,
-                  color: colours.textPrimary,
-                ),
-              ),
-              RollingDigit(
-                digit: minuteStr,
-                reduceMotion: reduceMotion,
+                time,
                 style: kairos.typeScale.display.copyWith(
                   fontSize: 68,
                   height: 1.0,
@@ -453,26 +403,38 @@ class _LiveClockBlockContent extends ConsumerWidget {
                   ],
                 ),
               ),
-              if (secondsVisible) ...<Widget>[
+              if (settings.showSeconds) ...<Widget>[
                 const SizedBox(width: Space.xs),
-                if (secondsStyle == SecondsStyle.smoothSweep) ...<Widget>[
-                  SmoothSecondsSweep(color: colours.accent, size: 24),
-                  const SizedBox(width: Space.xs),
-                ],
-                if (secondsStyle == SecondsStyle.rollingDigits ||
-                    secondsStyle == SecondsStyle.smoothSweep)
-                  RollingDigit(
-                    digit: seconds,
-                    reduceMotion: reduceMotion,
-                    style: kairos.typeScale.title.copyWith(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w400,
-                      color: colours.accent,
-                      fontFeatures: const <FontFeature>[
-                        FontFeature.tabularFigures(),
-                      ],
-                    ),
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (final digit in <String>[seconds[0], seconds[1]])
+                      AnimatedSwitcher(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 200),
+                        transitionBuilder: (child, anim) => SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, 0.25),
+                            end: Offset.zero,
+                          ).animate(anim),
+                          child: FadeTransition(opacity: anim, child: child),
+                        ),
+                        child: Text(
+                          digit,
+                          key: ValueKey<String>(digit),
+                          style: kairos.typeScale.title.copyWith(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w400,
+                            color: colours.accent,
+                            fontFeatures: const <FontFeature>[
+                              FontFeature.tabularFigures(),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ],
               if (periodStr.isNotEmpty) ...<Widget>[
                 const SizedBox(width: Space.xs),
